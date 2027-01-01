@@ -110,7 +110,7 @@ export const isEasyWeek = (week: number) => week > 4 && (week - 4) % 5 === 0;
 export const STEPS = [0, 6000, 7500, 9000, 10000];
 export function stepsTarget(d: Date): number {
   const w = planWeek(d);
-  return w === 0 ? 0 : w <= 4 ? STEPS[w] : 8000;
+  return w === 0 ? STEPS[1] : w <= 4 ? STEPS[w] : 8000;
 }
 
 export const WALK = [
@@ -453,13 +453,10 @@ const easier = (s: Omit<Session, 'when'>): Omit<Session, 'when'> => ({
 export function sessionFor(date: Date): Session {
   const week = planWeek(date);
   const wd = weekday(date);
+  // Before the start date you can already train: week 1's session for that weekday.
   if (week === 0) {
     const away = -planDay(date);
-    return {
-      key: 'setup', title: 'Set-up day', summary: 'Measure, set up your gear, and take an easy walk', time: '20–30 min', kind: 'recovery',
-      when: away === 1 ? 'Plan starts tomorrow' : `Plan starts in ${away} days`,
-      blocks: [{ id: 'main', title: 'Before you start', items: [mins('incline-walk', 20, 30, 'Easy pace. Get used to the treadmill and the safety key.', 'Easy walk')] }],
-    };
+    return { ...part1(1, wd), when: `Early start · week 1 begins ${away === 1 ? 'tomorrow' : `in ${away} days`}` };
   }
   if (week <= 4) return { ...part1(week, wd), when: `Week ${week} of 4` };
   const easy = isEasyWeek(week);
@@ -583,7 +580,7 @@ export function dayPlan(date: Date): { time: string; what: string; color: number
     ...(wd === 5 ? [{ time: 'Day', what: 'Lab: root one box, then write it up', color: 1 }] : []),
     ...(wd === 6 ? [{ time: 'Day', what: 'Revisit one stuck concept', color: 1 }] : []),
     ...([0, 2, 4].includes(wd) ? [{ time: 'Day', what: 'Work prep', color: 4 }] : []),
-    { time: s.key === 'setup' || s.kind === 'recovery' ? 'Day' : 'Midnight', what: s.title, color: 2 },
+    { time: s.kind === 'recovery' ? 'Day' : 'Midnight', what: s.title, color: 2 },
     { time: '01:00', what: skinNight(date).title, color: 3 },
   ];
 }

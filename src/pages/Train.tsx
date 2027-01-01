@@ -83,7 +83,7 @@ function WeekPicker({ date, onPick }: { date: Date; onPick: (d: Date) => void })
 }
 
 function SessionView({ date }: { date: Date }) {
-  const { workouts, saveWorkout, removeWorkout, notify } = useApp();
+  const { workouts, saveWorkout, removeWorkout, notify, config } = useApp();
   const session = sessionFor(date);
   const day = dayKey(date);
   const workout = workouts.find((w) => w.day === day && w.sessionKey === session.key);
@@ -196,7 +196,7 @@ function SessionView({ date }: { date: Date }) {
       ))}
       {session.kind === 'recovery' && (
         <p className="hint">
-          <Link to="/progress#checkin">{session.key === 'setup' ? 'Record your Day 1 measurements' : 'Do your Sunday check-in'}</Link>
+          <Link to="/progress#checkin">{day < config.start ? 'Record your Day 1 measurements' : 'Do your Sunday check-in'}</Link>
         </p>
       )}
       {session.kind !== 'recovery' && session.kind !== 'rest' && (

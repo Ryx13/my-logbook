@@ -34,7 +34,7 @@ export function Tracker() {
           <h1>Tracker</h1>
           <p className="sub">
             {view === 'week'
-              ? 'Tick each habit as you do it. A dash means it isn’t scheduled that day.'
+              ? 'Tick each habit as you do it. A dash means it wasn’t planned, or was before you started. Future days unlock when they arrive.'
               : view === 'month'
                 ? 'The whole month at once. Tick boxes here or in the week view; they’re the same ticks.'
                 : 'Training, study and night skincare. Filled in from your ticks; faded days had nothing planned.'}

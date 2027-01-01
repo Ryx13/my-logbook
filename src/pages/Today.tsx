@@ -247,12 +247,12 @@ function WeekScore() {
   const { allTicks, config } = useApp();
   const mon = mondayOf(TODAY);
   const s = planScore(mon, allTicks);
-  if (!s.due)
+  if (dayKey(TODAY) < config.start)
     return (
       <section className="panel">
-        <h2>Get ready for {new Date(config.start + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+        <h2>Week 1 starts {new Date(config.start + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
         <p className="hint" style={{ margin: '6px 0 14px' }}>
-          Measure your waist in the morning, before food, and take front and side photos. Your seven plan boxes appear when week 1 starts.
+          Measure your waist in the morning, before food, and take front and side photos. Anything you train or tick before then still earns points and counts for your streak. The score out of 49 starts with week 1.
         </p>
         <Link to="/progress#checkin" className="btn">
           Record Day 1

@@ -102,8 +102,8 @@ export const tickKey = (date: Date, habitId: string) => `${dayKey(date)}|${habit
 export function isScheduled(h: Habit, date: Date): boolean {
   if (!h.days.includes(weekday(date))) return false;
   const k = dayKey(date);
-  // The plan's own boxes follow the plan's start date, whatever it is set to.
-  if (h.key && PLAN_KEYS.includes(h.key)) return k >= config.start && !(h.key === 'session' && sessionFor(date).kind === 'rest');
+  // The plan's own boxes run from the day you began, or the plan's start date if that is earlier.
+  if (h.key && PLAN_KEYS.includes(h.key)) return k >= (h.since && h.since < config.start ? h.since : config.start) && !(h.key === 'session' && sessionFor(date).kind === 'rest');
   return !h.since || k >= h.since;
 }
 
