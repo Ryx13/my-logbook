@@ -10,6 +10,7 @@ const nav = [
   { to: '/train', label: 'Train', icon: 'train' },
   { to: '/skin', label: 'Skincare', icon: 'moon' },
   { to: '/progress', label: 'Progress', icon: 'progress' },
+  { to: '/stats', label: 'Stats', icon: 'stats' },
   { to: '/tracker', label: 'Tracker', icon: 'tracker' },
   { to: '/calendar', label: 'Calendar', icon: 'calendar' },
 ];
@@ -17,7 +18,6 @@ const log = [
   { to: '/timeline', label: 'Timeline', icon: 'timeline' },
   { to: '/projects', label: 'Projects', icon: 'projects' },
   { to: '/tasks', label: 'Tasks', icon: 'tasks' },
-  { to: '/stats', label: 'Statistics', icon: 'stats' },
   { to: '/review', label: 'Review', icon: 'review' },
 ];
 
@@ -26,6 +26,7 @@ const more = [
   nav[2],
   nav[4],
   nav[5],
+  nav[6],
   ...log,
   { to: '/habits', label: 'Edit boxes', icon: 'edit' },
   { to: '/settings', label: 'Settings', icon: 'settings' },

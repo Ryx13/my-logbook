@@ -14,12 +14,13 @@ import { Today } from './pages/Today';
 import { Timeline } from './pages/Timeline';
 import { Projects, ProjectDetail } from './pages/Projects';
 import { FormatEditor } from './pages/FormatEditor';
-import { Tasks, Stats, Review, Settings } from './pages/Other';
+import { Tasks, Review, Settings } from './pages/Other';
 import { Tracker } from './pages/TrackerPage';
 import { Calendar } from './pages/Calendar';
 import { Habits } from './pages/Habits';
 import { Train } from './pages/Train';
 import { Progress } from './pages/Progress';
+import { Stats } from './pages/Stats';
 import { Skin } from './pages/Skin';
 
 // Use the theme chosen in Settings, if there is one.

@@ -86,6 +86,7 @@ export function Today() {
         </div>
 
         <div className="stack">
+          <Numbers />
           <SkinCard />
           <WeekScore />
           {sunday && (
@@ -205,6 +206,55 @@ function Boxes({ earned, score }: { earned: number; score: { done: number; due: 
         {left > 0 ? `${left} to go. Tick them all for a 25-point bonus.` : 'Every box ticked. Perfect day, +25.'}{' '}
         <Link to="/habits">Edit boxes</Link>
       </p>
+    </section>
+  );
+}
+
+/** The day's measurements. Everything here feeds the Stats page. */
+function Numbers() {
+  const { daily, setDaily } = useApp();
+  const m = daily[dayKey(TODAY)] ?? {};
+  const field = (k: 'sleep' | 'steps' | 'weight', label: string, unit: string, max: number) => (
+    <label>
+      <span>{label}</span>
+      <span className="unit">
+        <input
+          className="input"
+          inputMode="decimal"
+          key={`${dayKey(TODAY)}-${m[k] ?? ''}`}
+          defaultValue={m[k] ?? ''}
+          onBlur={(e) => {
+            const v = parseFloat(e.target.value.replace(/\s/g, '').replace(',', '.'));
+            const ok = Number.isFinite(v) && v > 0 && v <= max ? (k === 'steps' ? Math.round(v) : v) : undefined;
+            if (ok === undefined) e.target.value = '';
+            if (ok !== m[k]) setDaily(TODAY, { [k]: ok });
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        />
+        {unit && <small>{unit}</small>}
+      </span>
+    </label>
+  );
+  return (
+    <section className="panel numbers">
+      <div className="panel-head">
+        <h2>Today’s numbers</h2>
+        <Link to="/stats">Stats</Link>
+      </div>
+      <div className="num-fields">
+        {field('sleep', 'Sleep', 'h', 24)}
+        {field('steps', 'Steps', '', 100000)}
+        {field('weight', 'Weight', 'kg', 400)}
+      </div>
+      <div className="mood" role="group" aria-label="Mood from 1, low, to 5, great">
+        <span>Mood</span>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} aria-pressed={m.mood === n} onClick={() => setDaily(TODAY, { mood: m.mood === n ? undefined : n })}>
+            {n}
+          </button>
+        ))}
+      </div>
+      <p className="hint">All optional. 1 is low, 5 is great. Reaching your step target ticks the box for you.</p>
     </section>
   );
 }

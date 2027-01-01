@@ -252,7 +252,7 @@ const FIELDS: [keyof CheckIn, string, string][] = [
   ['height', 'Height', 'cm'],
 ];
 function CheckInForm() {
-  const { checkins, daily, setDaily, saveCheckin, notify } = useApp();
+  const { checkins, saveCheckin, notify } = useApp();
   const [day, setDay] = useState(dayKey(TODAY));
   const saved = checkins.find((c) => c.day === day);
   const [form, setForm] = useState<Record<string, string>>({});
@@ -268,7 +268,6 @@ function CheckInForm() {
   };
   const any = FIELDS.some(([k]) => n(form[k]));
   const first = !checkins.length;
-  const todayWeight = daily[dayKey(TODAY)]?.weight;
   return (
     <section className="panel" id="checkin">
       <div className="panel-head">
@@ -304,19 +303,6 @@ function CheckInForm() {
       >
         {saved ? 'Update check-in' : 'Save check-in'}
       </button>
-      <div className="quick-weight">
-        <label htmlFor="qw">
-          This morning’s weight
-          <small>Optional. Only weekly averages are charted.</small>
-        </label>
-        <span className="unit">
-          <input id="qw" className="input" inputMode="decimal" key={String(todayWeight)} defaultValue={todayWeight ?? ''} onBlur={(e) => {
-            const v = n(e.target.value);
-            if (v !== todayWeight) setDaily(TODAY, { weight: v });
-          }} />
-          <small>kg</small>
-        </span>
-      </div>
     </section>
   );
 }

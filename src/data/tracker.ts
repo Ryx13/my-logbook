@@ -1,5 +1,5 @@
 import type { Entry, Workout } from './types';
-import { addDays, dayKey, mondayOf, startOfDay, weekday } from './dates';
+import { addDays, dayKey, mondayOf, parseDay, startOfDay, weekday } from './dates';
 import { CHORES, config, planWeek, sessionFor, skinNight, stepsTarget } from './plan';
 
 export { addDays, mondayOf, weekday };
@@ -111,7 +111,7 @@ export function isScheduled(h: Habit, date: Date): boolean {
 export type Ticks = Record<string, 'hand' | 'entry'>;
 
 /** Ticks implied by logged entries and finished workouts. */
-export function impliedTicks(entries: Entry[], workouts: Workout[], dayOf: (iso: string) => Date): Ticks {
+export function impliedTicks(entries: Entry[], workouts: Workout[], daily: DailyMeta, dayOf: (iso: string) => Date): Ticks {
   const out: Ticks = {};
   entries.forEach((e) => {
     const d = dayOf(e.at);
@@ -123,6 +123,13 @@ export function impliedTicks(entries: Entry[], workouts: Workout[], dayOf: (iso:
       if (w && isScheduled(w, d)) out[tickKey(d, w.id)] = 'entry';
     }
   });
+  // Steps at or over the day's target tick the steps box.
+  const st = habits.find((h) => h.key === 'steps');
+  if (st)
+    Object.entries(daily).forEach(([k, m]) => {
+      const d = parseDay(k);
+      if (m.steps && m.steps >= stepsTarget(d) && isScheduled(st, d)) out[`${k}|${st.id}`] = 'entry';
+    });
   const s = habits.find((h) => h.key === 'session');
   if (s) workouts.filter((w) => w.finishedAt).forEach((w) => (out[`${w.day}|${s.id}`] = 'entry'));
   return out;
@@ -183,11 +190,12 @@ export function daysInMonth(d: Date): Date[] {
   return Array.from({ length: n }, (_, i) => new Date(d.getFullYear(), d.getMonth(), i + 1));
 }
 
-/** Mood (1–5), hours of sleep and morning weight, one per day. */
+/** Mood (1–5), hours of sleep, morning weight and step count, one per day. */
 export interface DayMeta {
   mood?: number;
   sleep?: number;
   weight?: number;
+  steps?: number;
 }
 export type DailyMeta = Record<string, DayMeta>;
 

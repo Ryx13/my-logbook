@@ -217,7 +217,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const config = useMemo(() => readConfig(snap), [snap]);
   const todayKey = dayKey(TODAY);
   const derived = useMemo(() => {
-    const allTicks: Ticks = { ...snap.ticks, ...impliedTicks(snap.entries, snap.workouts, entryDay) };
+    const allTicks: Ticks = { ...snap.ticks, ...impliedTicks(snap.entries, snap.workouts, snap.daily, entryDay) };
     const points = ledger({
       ticks: allTicks,
       workouts: snap.workouts,
@@ -287,7 +287,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     toggleTick: (date, h) => {
       const key = tickKey(date, h.id);
       if (derived.allTicks[key] === 'entry') {
-        notify(h.key === 'session' ? 'Ticked by your finished session. Reopen it on the Train page to change it.' : 'Ticked by something you logged. Delete that entry to untick it.');
+        notify(h.key === 'session' ? 'Ticked by your finished session. Reopen it on the Train page to change it.'
+            : h.key === 'steps'
+              ? 'Ticked by your step count. Change the number in Today’s numbers.'
+              : 'Ticked by something you logged. Delete that entry to untick it.');
         return;
       }
       const on = !latest.current.ticks[key];

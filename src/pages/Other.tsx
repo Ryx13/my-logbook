@@ -1,16 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
-import { formats, newId } from '../data/defaults';
+import { useEffect, useState } from 'react';
+import { newId } from '../data/defaults';
 import { addDays, dayKey, mondayOf, parseDay } from '../data/dates';
 import type { PlanConfig } from '../data/plan';
 import { planScore } from '../data/tracker';
-import { TODAY, weekMinutes, formatDuration, entryDay, projectById } from '../data/derive';
-import type { SavedStat, Task, TaskStatus } from '../data/types';
+import { TODAY, formatDuration, entryDay, projectById } from '../data/derive';
+import type { Task, TaskStatus } from '../data/types';
 import { useApp } from '../state';
-import { evaluateStat } from '../lib/stats';
 import { buildBundle, download, parseBundle, toMarkdown } from '../lib/io';
 import { loadPrefs, requestPermission, savePrefs } from '../lib/reminders';
-import { Bars } from '../components/Charts';
-import { MonthlyGrid } from '../components/Tracker';
 import { SignOutButton } from '../components/AuthGate';
 import { Icon } from '../components/Icon';
 
@@ -132,118 +129,6 @@ export function Tasks() {
         })}
       </div>
     </>
-  );
-}
-
-/* ---------------- Statistics ---------------- */
-
-export function Stats() {
-  const { entries, projects, savedStats, upsertStat, notify } = useApp();
-  const [name, setName] = useState('');
-  const [expr, setExpr] = useState("count(sec.lab-attempt where rooted == true)");
-  const ctx = useMemo(() => ({ entries, projects, formats }), [entries, projects]);
-  const preview = useMemo(() => evaluateStat(expr, ctx), [expr, ctx]);
-
-  const save = () => {
-    if (!name.trim()) {
-      notify('Give the statistic a name');
-      return;
-    }
-    upsertStat({ id: newId(), name: name.trim(), expr, result: '', detail: '' });
-    setName('');
-  };
-
-  return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1>Statistics</h1>
-          <p className="sub">Calculated from your entries. Training numbers are on the Progress page.</p>
-        </div>
-      </div>
-
-      <section className="panel" style={{ marginBottom: 20 }}>
-        <div className="panel-head">
-          <h2>Consistency this month</h2>
-          <span className="hint">From your tracker ticks</span>
-        </div>
-        <MonthlyGrid month={TODAY} />
-      </section>
-
-      <div className="grid-2">
-        <div className="stack">
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Your statistics</h2>
-              <span className="hint">Live from your entries</span>
-            </div>
-            <div className="stat-list">
-              {savedStats.length === 0 && <p className="hint">None yet. Create one on the right.</p>}
-              {savedStats.map((s) => (
-                <StatRow key={s.id} stat={s} ctx={ctx} />
-              ))}
-            </div>
-          </section>
-        </div>
-
-        <div className="stack">
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Time this week</h2>
-            </div>
-            <Bars rows={weekMinutes(entries)} />
-          </section>
-
-          <section className="panel">
-            <h2 style={{ marginBottom: 12 }}>New statistic</h2>
-            <label className="label" htmlFor="stat-name">
-              Name
-            </label>
-            <input
-              id="stat-name"
-              className="input"
-              placeholder="e.g. Rooted boxes"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <label className="label" htmlFor="expr" style={{ marginTop: 12 }}>
-              Expression
-            </label>
-            <textarea
-              id="expr"
-              className="textarea expr-box"
-              value={expr}
-              onChange={(e) => setExpr(e.target.value)}
-              spellCheck={false}
-            />
-            <div className="expr-out">
-              <span className="hint">{preview.error ?? 'Preview over all entries'}</span>
-              <b>{preview.display}</b>
-            </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-              <button className="btn primary" onClick={save}>
-                Save statistic
-              </button>
-            </div>
-            <p className="hint" style={{ marginTop: 10 }}>
-              Try: <code>avg(sec.durationMin)</code>, <code>pct(sec.lab-attempt where rooted == true)</code>,{' '}
-              <code>sum(mind.reading.pages)</code>.
-            </p>
-          </section>
-        </div>
-      </div>
-    </>
-  );
-}
-
-function StatRow({ stat, ctx }: { stat: SavedStat; ctx: any }) {
-  const res = useMemo(() => evaluateStat(stat.expr, ctx), [stat.expr, ctx]);
-  return (
-    <div className="stat-item">
-      <strong>{stat.name}</strong>
-      <span className="res">{res.display}</span>
-      <code>{stat.expr}</code>
-    </div>
   );
 }
 

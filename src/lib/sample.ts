@@ -38,7 +38,7 @@ export function sampleSnapshot(today: Date): Snapshot {
     );
     const at = new Date(+addDays(d, 1) + 10 * 60_000).toISOString();
     s.workouts.push({ id: newId(), day: k, sessionKey: session.key, title: session.title, startedAt: at, finishedAt: at, durationMin: 38 + ((i * 7) % 12), sets, swapped: {}, effort: 6 + (i % 3) });
-    s.daily[k] = { weight: Math.round((80.5 - i * 0.1 + ((i * 3) % 5) * 0.12) * 10) / 10, sleep: 6.5 + (i % 4) * 0.5 };
+    s.daily[k] = { weight: Math.round((80.5 - i * 0.1 + ((i * 3) % 5) * 0.12) * 10) / 10, sleep: 6 + ((i * 3) % 5) * 0.5, mood: 2 + ((i * 7) % 4), steps: Math.round((5400 + week * 1250 + ((i * 37) % 11) * 190) / 10) * 10 };
   }
   [-1, 6, 13, 20].forEach((n, x) => {
     if (n < span) s.checkins.push({ day: dayKey(addDays(start, n)), waist: [88, 86.8, 86, 85.1][x], weight: [80.6, 79.9, 79.3, 78.6][x], pushups: [12, 14, 17, 20][x], pullups: [1, 2, 2, 3][x], plank: [35, 45, 55, 65][x], photos: true });

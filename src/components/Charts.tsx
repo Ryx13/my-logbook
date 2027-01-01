@@ -28,11 +28,14 @@ export function LineChart({
   color = 'var(--p4)',
   unit = '',
   height = 180,
+  range,
 }: {
   data: { label: string; value: number }[];
   color?: string;
   unit?: string;
   height?: number;
+  /** Fixed scale, e.g. 1 to 5 for mood. */
+  range?: [number, number];
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const W = 560;
@@ -42,8 +45,8 @@ export function LineChart({
   // A scale that suits the numbers: 85.1 to 88 shouldn't be drawn from 80 to 90.
   const spread = Math.max(...vals) - Math.min(...vals);
   const step = [1, 2, 5, 10, 20, 50, 100].find((s) => s * 2 >= spread) ?? 200;
-  const lo = Math.floor(Math.min(...vals) / step) * step;
-  const hi = Math.max(lo + step * 2, Math.ceil(Math.max(...vals) / step) * step);
+  const lo = range ? range[0] : Math.floor(Math.min(...vals) / step) * step;
+  const hi = range ? range[1] : Math.max(lo + step * 2, Math.ceil(Math.max(...vals) / step) * step);
   const x = (i: number) => pad.l + (i / (data.length - 1)) * (W - pad.l - pad.r);
   const y = (v: number) => pad.t + (1 - (v - lo) / (hi - lo || 1)) * (H - pad.t - pad.b);
   const ticks = [lo, (lo + hi) / 2, hi];
