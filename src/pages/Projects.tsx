@@ -1,20 +1,30 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useState } from 'react';
-import { milestones } from '../data/mock';
+import { newId } from '../data/defaults';
+import { download } from '../lib/io';
+import { Milestones } from './Progress';
 import {
   entriesFor,
   formatsFor,
   formatDuration,
   projectById,
-  finisherSeries,
 } from '../data/derive';
 import { useApp } from '../state';
 import { DayGroups } from '../components/Entries';
-import { LineChart } from '../components/Charts';
 import { Icon } from '../components/Icon';
 
 export function Projects() {
-  const { entries, projects, notify } = useApp();
+  const { entries, projects, upsertProject } = useApp();
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const [desc, setDesc] = useState('');
+  const navigate = useNavigate();
+  const add = () => {
+    if (!name.trim()) return;
+    const id = newId();
+    upsertProject({ id, name: name.trim(), description: desc.trim(), color: (projects.length % 6) + 1, archived: false, createdAt: new Date().toISOString() });
+    navigate(`/projects/${id}`);
+  };
   return (
     <>
       <div className="page-head">
@@ -24,10 +34,10 @@ export function Projects() {
         </div>
       </div>
       <div className="project-list">
-        {projects.map((p) => {
+        {projects.filter((p) => !p.archived).map((p) => {
           const list = entriesFor(p.id, entries);
           const mins = list.reduce((s, e) => s + e.durationMin, 0);
-          const last = list.sort((a, b) => +new Date(b.at) - +new Date(a.at))[0];
+          const last = [...list].sort((a, b) => +new Date(b.at) - +new Date(a.at))[0];
           return (
             <Link key={p.id} to={`/projects/${p.id}`} className={`project-card pc-${p.color}`}>
               <h2>{p.name}</h2>
@@ -51,11 +61,32 @@ export function Projects() {
             </Link>
           );
         })}
-        <button className="new-card" onClick={() => notify('Project creation arrives with the database')}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Icon name="plus" /> New project
-          </span>
-        </button>
+        {adding ? (
+          <form
+            className="project-card"
+            onSubmit={(e) => {
+              e.preventDefault();
+              add();
+            }}
+          >
+            <input className="input" autoFocus placeholder="Project name" aria-label="Project name" value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="input" placeholder="What it’s for" aria-label="Description" value={desc} onChange={(e) => setDesc(e.target.value)} />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn primary" disabled={!name.trim()}>
+                Create project
+              </button>
+              <button type="button" className="btn ghost" onClick={() => setAdding(false)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <button className="new-card" onClick={() => setAdding(true)}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Icon name="plus" /> New project
+            </span>
+          </button>
+        )}
       </div>
     </>
   );
@@ -65,8 +96,9 @@ type Tab = 'entries' | 'formats' | 'tasks' | 'stats';
 
 export function ProjectDetail() {
   const { id = '' } = useParams();
-  const { entries, tasks, openCapture, notify } = useApp();
+  const { entries, tasks, openCapture, upsertFormat, upsertProject } = useApp();
   const [tab, setTab] = useState<Tab>('entries');
+  const navigate = useNavigate();
   const project = projectById(id);
   if (!project) return <p className="empty">That project doesn't exist.</p>;
 
@@ -74,6 +106,24 @@ export function ProjectDetail() {
   const fmts = formatsFor(project.id);
   const projectTasks = tasks.filter((t) => t.projectId === project.id);
   const mins = list.reduce((s, e) => s + e.durationMin, 0);
+  const addFormat = () => {
+    const id = newId();
+    upsertFormat({
+      id,
+      key: id,
+      projectId: project.id,
+      name: 'New format',
+      version: 1,
+      titleField: 'title',
+      timed: true,
+      fields: [
+        { id: 'title', name: 'Title', type: 'text', required: true },
+        { id: 'notes', name: 'Notes', type: 'longtext' },
+      ],
+      history: [{ version: 1, date: new Date().toISOString().slice(0, 10), note: 'Created.' }],
+    });
+    navigate(`/formats/${id}`);
+  };
 
   return (
     <div className={`pc-${project.color}`}>
@@ -88,10 +138,10 @@ export function ProjectDetail() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn" onClick={() => notify('Export arrives with the database')}>
+          <button className="btn" disabled={!list.length} onClick={() => download(`${project.name.toLowerCase().replace(/\W+/g, '-')}.json`, JSON.stringify({ project, formats: fmts, entries: list }, null, 2), 'application/json')}>
             <Icon name="download" size={16} /> Export
           </button>
-          <button className="log-btn" onClick={() => openCapture(project.id)}>
+          <button className="log-btn" disabled={!fmts.length} onClick={() => openCapture(project.id)}>
             <Icon name="plus" size={18} /> Log to {project.name}
           </button>
         </div>
@@ -118,10 +168,11 @@ export function ProjectDetail() {
         <section className="panel">
           <div className="panel-head">
             <h2>Entry formats</h2>
-            <button className="btn small" onClick={() => notify('Format creation arrives with the database')}>
+            <button className="btn small" onClick={addFormat}>
               <Icon name="plus" size={16} /> New format
             </button>
           </div>
+          {!fmts.length && <p className="hint">Add a format to say what an entry in this project looks like.</p>}
           {fmts.map((f) => (
             <div key={f.id} className="format-row">
               <div>
@@ -164,60 +215,23 @@ export function ProjectDetail() {
       )}
 
       {tab === 'stats' && <ProjectStats name={project.name} />}
-    </div>
-  );
-}
-
-function Milestones() {
-  const done = milestones.filter((m) => m.done).length;
-  return (
-    <section className="panel">
-      <div className="panel-head">
-        <h2>Milestones</h2>
-        <span className="hint">
-          {done} of {milestones.length} reached
-        </span>
-      </div>
-      <div className="progress" aria-hidden>
-        <div style={{ width: `${(done / milestones.length) * 100}%` }} />
-      </div>
-      <p className="hint" style={{ marginBottom: 12 }}>
-        No dates. A milestone is only marked reached when it's actually true.
+      <p style={{ marginTop: 32 }}>
+        <button
+          className="btn ghost small"
+          onClick={() => {
+            upsertProject({ ...project, archived: !project.archived });
+            navigate('/projects');
+          }}
+        >
+          {project.archived ? 'Bring this project back' : 'Archive this project'}
+        </button>
       </p>
-      <ul className="milestones">
-        {milestones.map((m) => (
-          <li key={m.label} className={m.done ? 'done' : ''}>
-            <span className="box">{m.done && <Icon name="check" size={12} />}</span>
-            <span>{m.label}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
+    </div>
   );
 }
 
 function ProjectStats({ name }: { name: string }) {
   const { entries } = useApp();
-  if (name === 'Body') {
-    const finisher = finisherSeries(entries);
-    return (
-      <div className="stack">
-        <section className="panel">
-          <div className="panel-head">
-            <h2>Finisher output</h2>
-            <span className="hint">Total reps per finisher</span>
-          </div>
-          {finisher.length >= 2 ? (
-            <LineChart data={finisher} color="var(--p4)" unit=" reps" />
-          ) : (
-            <p className="hint" style={{ padding: '12px 0' }}>
-              Log a couple of finisher entries and the trend shows here.
-            </p>
-          )}
-        </section>
-      </div>
-    );
-  }
   if (name === 'SEC') {
     return (
       <section className="panel">

@@ -1,15 +1,15 @@
 import { Fragment } from 'react';
-import { dayKey, startOfDay, TODAY } from '../data/derive';
+import { dayKey, TODAY } from '../data/derive';
 import {
   dayScore,
   daysInMonth,
   groupLabels,
+  groupOrder as groups,
   habits,
   isScheduled,
   mondayOf,
   scored,
   tickKey,
-  type HabitGroup,
 } from '../data/tracker';
 import { useApp } from '../state';
 import { TickBox } from './Tracker';
@@ -21,12 +21,11 @@ import { TickBox } from './Tracker';
  */
 
 const LETTERS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
-const groups: HabitGroup[] = ['sec', 'body', 'mind', 'life'];
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
 export function MonthSheet({ month }: { month: Date }) {
-  const { ticks, daily, setDaily } = useApp();
-  const today = startOfDay(TODAY);
+  const { allTicks: ticks, daily, setDaily } = useApp();
+  const today = TODAY;
   const days = daysInMonth(month);
   const future = (d: Date) => d > today;
 
@@ -52,7 +51,7 @@ export function MonthSheet({ month }: { month: Date }) {
   });
 
   // Per-habit analysis.
-  const analysis = habits.filter(scored).map((h) => {
+  const analysis = habits.filter(scored).filter((h) => days.some((d) => isScheduled(h, d))).map((h) => {
     const due = days.filter((d) => isScheduled(h, d));
     const actual = due.filter((d) => ticks[tickKey(d, h.id)]).length;
     return { habit: h, goal: due.length, actual, left: due.length - actual, pct: pct(actual, due.length) };
@@ -108,7 +107,7 @@ export function MonthSheet({ month }: { month: Date }) {
           <h3>Daily progress</h3>
           <svg viewBox={`0 0 ${days.length * 10} 64`} preserveAspectRatio="none" className="ms-bars" aria-hidden>
             {perDay.map((s, i) => {
-              const h = future(days[i]) ? 0 : (s.done / s.due) * 60;
+              const h = future(days[i]) || !s.due ? 0 : (s.done / s.due) * 60;
               return (
                 <g key={i}>
                   <rect x={i * 10 + 1.5} y={4} width={7} height={60} className="bar-bg" />
@@ -180,6 +179,7 @@ export function MonthSheet({ month }: { month: Date }) {
             <tbody>
               {groups.map((g) => {
                 const color = groupLabels[g].color;
+                if (!habits.some((h) => h.group === g)) return null;
                 return (
                   <Fragment key={g}>
                     <tr className="ms-group">
@@ -206,7 +206,7 @@ export function MonthSheet({ month }: { month: Date }) {
                             <tr>
                               <th scope="row" className="ms-habit" title={h.detail ?? h.label}>
                                 <span className="ms-name">{h.label}</span>
-                                {h.detail && <span className="ms-detail">{h.detail}</span>}
+                                
                               </th>
                               {days.map((d) => (
                                 <td

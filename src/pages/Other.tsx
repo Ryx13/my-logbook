@@ -1,46 +1,96 @@
-import { useMemo, useState } from 'react';
-import { formats } from '../data/mock';
-import { TODAY, weekMinutes, formatDuration, finisherSeries, projectById } from '../data/derive';
-import type { SavedStat, TaskStatus } from '../data/types';
+import { useEffect, useMemo, useState } from 'react';
+import { formats, newId } from '../data/defaults';
+import { addDays, dayKey, mondayOf, parseDay } from '../data/dates';
+import type { PlanConfig } from '../data/plan';
+import { planScore } from '../data/tracker';
+import { TODAY, weekMinutes, formatDuration, entryDay, projectById } from '../data/derive';
+import type { SavedStat, Task, TaskStatus } from '../data/types';
 import { useApp } from '../state';
 import { evaluateStat } from '../lib/stats';
 import { buildBundle, download, parseBundle, toMarkdown } from '../lib/io';
 import { loadPrefs, requestPermission, savePrefs } from '../lib/reminders';
-import { Bars, LineChart } from '../components/Charts';
+import { Bars } from '../components/Charts';
 import { MonthlyGrid } from '../components/Tracker';
 import { SignOutButton } from '../components/AuthGate';
 import { Icon } from '../components/Icon';
 
-const uid = () => `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
 /* ---------------- Tasks ---------------- */
 
 export function Tasks() {
-  const { tasks, projects, upsertTask } = useApp();
+  const { tasks, projects, upsertTask, removeTask } = useApp();
+  const [draft, setDraft] = useState<Task | null>(null);
   const cols: [TaskStatus, string][] = [
     ['todo', 'To do'],
     ['doing', 'In progress'],
     ['done', 'Done'],
   ];
   const next: Record<TaskStatus, TaskStatus> = { todo: 'doing', doing: 'done', done: 'todo' };
-
-  const addTask = () => {
-    const title = window.prompt('New task')?.trim();
-    if (!title) return;
-    upsertTask({ id: uid(), projectId: projects[0]?.id ?? '', title, status: 'todo' });
-  };
+  const open = projects.filter((p) => !p.archived);
+  const isNew = draft && !tasks.some((t) => t.id === draft.id);
 
   return (
     <>
       <div className="page-head">
         <div>
           <h1>Tasks</h1>
-          <p className="sub">Things still to do, across every project. Tap a task to move it along.</p>
+          <p className="sub">Tap the circle to move a task along, or its title to edit it.</p>
         </div>
-        <button className="btn primary" onClick={addTask}>
+        <button className="btn primary" onClick={() => setDraft({ id: newId(), projectId: open[0]?.id ?? '', title: '', status: 'todo' })}>
           <Icon name="plus" size={16} /> New task
         </button>
       </div>
+      {draft && (
+        <form
+          className="panel task-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!draft.title.trim()) return;
+            upsertTask({ ...draft, title: draft.title.trim() });
+            setDraft(null);
+          }}
+        >
+          <label>
+            <span className="label">Task</span>
+            <input className="input" autoFocus value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+          </label>
+          <label>
+            <span className="label">Project</span>
+            <select className="select" value={draft.projectId} onChange={(e) => setDraft({ ...draft, projectId: e.target.value })}>
+              <option value="">None</option>
+              {open.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="label">Due</span>
+            <input className="input" type="date" value={draft.due ?? ''} onChange={(e) => setDraft({ ...draft, due: e.target.value || undefined })} />
+          </label>
+          <div className="g-row">
+            <button className="btn primary" disabled={!draft.title.trim()}>
+              {isNew ? 'Add task' : 'Save'}
+            </button>
+            <button type="button" className="btn ghost" onClick={() => setDraft(null)}>
+              Cancel
+            </button>
+            {!isNew && (
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => {
+                  removeTask(draft.id);
+                  setDraft(null);
+                }}
+              >
+                Delete
+              </button>
+            )}
+          </div>
+        </form>
+      )}
       <div className="task-cols">
         {cols.map(([status, label]) => {
           const list = tasks.filter((t) => t.status === status);
@@ -51,27 +101,30 @@ export function Tasks() {
               </h2>
               {list.map((t) => {
                 const p = projectById(t.projectId);
-                const overdue = t.due && new Date(t.due) < TODAY && status !== 'done';
+                const overdue = t.due && parseDay(t.due) < TODAY && status !== 'done';
                 return (
-                  <button
-                    key={t.id}
-                    className={`task pc-${p?.color}${status === 'done' ? ' done' : ''}`}
-                    style={{ textAlign: 'left', cursor: 'pointer', width: '100%', border: '1px solid var(--line)' }}
-                    onClick={() => upsertTask({ ...t, status: next[t.status] })}
-                    title="Tap to change status"
-                  >
-                    <div className="t">{t.title}</div>
-                    <div className="m">
-                      {p && <span>{p.name}</span>}
-                      {t.due && (
-                        <span className={overdue ? 'overdue' : ''}>
-                          {overdue ? 'Overdue, ' : 'Due '}
-                          {new Date(t.due).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-                        </span>
-                      )}
-                      {t.note && <span>{t.note}</span>}
-                    </div>
-                  </button>
+                  <div key={t.id} className={`task row pc-${p?.color ?? 1}${status === 'done' ? ' done' : ''}`}>
+                    <button
+                      className={`state s-${status}`}
+                      aria-label={`${t.title}: ${label}. Move to ${cols.find(([k]) => k === next[status])![1]}`}
+                      onClick={() => upsertTask({ ...t, status: next[t.status] })}
+                    >
+                      {status === 'done' && <Icon name="check" size={14} />}
+                    </button>
+                    <button className="link-btn" onClick={() => setDraft(t)}>
+                      <span className="t">{t.title}</span>
+                      <span className="m">
+                        {p && <span>{p.name}</span>}
+                        {t.due && (
+                          <span className={overdue ? 'overdue' : ''}>
+                            {overdue ? 'Overdue, ' : 'Due '}
+                            {parseDay(t.due).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                          </span>
+                        )}
+                        {t.note && <span>{t.note}</span>}
+                      </span>
+                    </button>
+                  </div>
                 );
               })}
             </section>
@@ -89,7 +142,6 @@ export function Stats() {
   const [name, setName] = useState('');
   const [expr, setExpr] = useState("count(sec.lab-attempt where rooted == true)");
   const ctx = useMemo(() => ({ entries, projects, formats }), [entries, projects]);
-  const finisher = useMemo(() => finisherSeries(entries), [entries]);
   const preview = useMemo(() => evaluateStat(expr, ctx), [expr, ctx]);
 
   const save = () => {
@@ -97,7 +149,7 @@ export function Stats() {
       notify('Give the statistic a name');
       return;
     }
-    upsertStat({ id: uid(), name: name.trim(), expr, result: '', detail: '' });
+    upsertStat({ id: newId(), name: name.trim(), expr, result: '', detail: '' });
     setName('');
   };
 
@@ -106,7 +158,7 @@ export function Stats() {
       <div className="page-head">
         <div>
           <h1>Statistics</h1>
-          <p className="sub">Everything here is calculated from your entries. Nothing is typed in.</p>
+          <p className="sub">Calculated from your entries. Training numbers are on the Progress page.</p>
         </div>
       </div>
 
@@ -120,19 +172,6 @@ export function Stats() {
 
       <div className="grid-2">
         <div className="stack">
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Finisher output</h2>
-              <span className="hint">Total reps per finisher</span>
-            </div>
-            {finisher.length >= 2 ? (
-              <LineChart data={finisher} color="var(--p4)" unit=" reps" />
-            ) : (
-              <p className="hint" style={{ padding: '12px 0' }}>
-                Log a couple of finisher entries and the trend shows here.
-              </p>
-            )}
-          </section>
           <section className="panel">
             <div className="panel-head">
               <h2>Your statistics</h2>
@@ -187,8 +226,8 @@ export function Stats() {
               </button>
             </div>
             <p className="hint" style={{ marginTop: 10 }}>
-              Try: <code>avg(sec.durationMin)</code>, <code>pct(body.finisher where clean == true)</code>,{' '}
-              <code>count(mind.observation)</code>.
+              Try: <code>avg(sec.durationMin)</code>, <code>pct(sec.lab-attempt where rooted == true)</code>,{' '}
+              <code>sum(mind.reading.pages)</code>.
             </p>
           </section>
         </div>
@@ -211,28 +250,51 @@ function StatRow({ stat, ctx }: { stat: SavedStat; ctx: any }) {
 /* ---------------- Review ---------------- */
 
 export function Review() {
-  const { entries, saveReview } = useApp();
+  const { entries, workouts, reviews, allTicks, points, saveReview, notify } = useApp();
   const [kind, setKind] = useState<'week' | 'month'>('week');
+  // One review per week (kept under its Sunday) or per month (its first day).
+  const sunday = addDays(mondayOf(TODAY), 6);
+  const first = new Date(TODAY.getFullYear(), TODAY.getMonth(), 1);
+  const from = kind === 'week' ? mondayOf(TODAY) : first;
+  const to = kind === 'week' ? sunday : new Date(TODAY.getFullYear(), TODAY.getMonth() + 1, 0);
+  const period = dayKey(kind === 'week' ? sunday : first);
+  const saved = reviews.find((r) => r.kind === kind && r.period === period);
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const week = weekMinutes(entries);
-  const total = week.reduce((s, w) => s + w.minutes, 0);
-  const top = [...week].sort((a, b) => b.minutes - a.minutes)[0];
+  useEffect(() => {
+    setAnswers(saved?.fields ?? {});
+    // Load when you switch period; typing isn't overwritten by other changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, period]);
+
+  const inside = (d: Date) => d >= from && d <= to;
+  const list = entries.filter((e) => inside(entryDay(e.at)));
+  const trained = workouts.filter((w) => w.finishedAt && inside(parseDay(w.day)));
+  const minutes = list.reduce((s, e) => s + e.durationMin, 0);
+  const earned = Object.entries(points.byDay).reduce((s, [k, n]) => (inside(parseDay(k)) ? s + n : s), 0);
+  const plan = planScore(mondayOf(TODAY), allTicks);
+  const facts: [string, string][] = [
+    [String(trained.length), trained.length === 1 ? 'Session finished' : 'Sessions finished'],
+    [kind === 'week' && plan.due ? `${plan.done}/49` : String(new Set(trained.map((w) => w.day)).size), kind === 'week' && plan.due ? 'Plan score' : 'Days trained'],
+    [earned.toLocaleString('en-GB'), 'Points'],
+    [formatDuration(minutes) || '0m', 'Study and work logged'],
+    [String(list.filter((e) => e.formatKey === 'lab-attempt').length), 'Lab attempts'],
+    [String(list.length), 'Entries'],
+  ];
+  const past = [...reviews].filter((r) => r !== saved).sort((a, b) => b.period.localeCompare(a.period));
 
   const prompts =
     kind === 'week'
       ? ['What went well this week?', 'What got in the way?', 'One thing to change next week']
-      : ['What moved forward this month?', 'What kept slipping?', 'Which protocol rule needs changing?'];
-
-  const period = TODAY.toLocaleDateString('en-CA');
+      : ['What moved forward this month?', 'What kept slipping?', 'Which part of the routine needs changing?'];
 
   return (
     <div className="review">
       <div className="page-head">
         <div>
-          <h1>{kind === 'week' ? 'Sunday review' : 'Monthly review'}</h1>
+          <h1>{kind === 'week' ? 'Weekly review' : 'Monthly review'}</h1>
           <p className="sub">
             {kind === 'week' ? 'Week ending ' : 'Month of '}
-            {TODAY.toLocaleDateString('en-GB', kind === 'week' ? { day: 'numeric', month: 'long' } : { month: 'long', year: 'numeric' })}
+            {parseDay(period).toLocaleDateString('en-GB', kind === 'week' ? { day: 'numeric', month: 'long' } : { month: 'long', year: 'numeric' })}
           </p>
         </div>
         <div className="seg" role="group" aria-label="Review type">
@@ -247,25 +309,36 @@ export function Review() {
 
       <div className="review-body">
         <div>
-          <h2>Filled in from your entries</h2>
+          <h2>{kind === 'week' ? 'This week' : 'This month'} in numbers</h2>
           <div className="review-facts">
-            <div>
-              <div className="n">{formatDuration(total) || '0m'}</div>
-              <div className="w">Time logged</div>
-            </div>
-            <div>
-              <div className="n">{entries.filter((e) => e.formatKey === 'lab-attempt' || e.formatId === 'lab-attempt').length}</div>
-              <div className="w">Lab attempts</div>
-            </div>
-            <div>
-              <div className="n">{entries.length}</div>
-              <div className="w">Entries</div>
-            </div>
-            <div>
-              <div className="n">{top?.project.name ?? '—'}</div>
-              <div className="w">Most time</div>
-            </div>
+            {facts.map(([n, w]) => (
+              <div key={w}>
+                <div className="n">{n}</div>
+                <div className="w">{w}</div>
+              </div>
+            ))}
           </div>
+          {past.length > 0 && (
+            <div className="past">
+              <h2>Earlier reviews</h2>
+              {past.slice(0, 8).map((r) => (
+                <details key={r.kind + r.period}>
+                  <summary>
+                    {r.kind === 'week' ? 'Week ending ' : ''}
+                    {parseDay(r.period).toLocaleDateString('en-GB', r.kind === 'week' ? { day: 'numeric', month: 'long' } : { month: 'long', year: 'numeric' })}
+                  </summary>
+                  {Object.entries(r.fields).map(([q, a]) =>
+                    a ? (
+                      <p key={q}>
+                        <b>{q}</b>
+                        {a}
+                      </p>
+                    ) : null,
+                  )}
+                </details>
+              ))}
+            </div>
+          )}
         </div>
         <div>
           <h2 style={{ marginBottom: 16 }}>Reflection</h2>
@@ -283,8 +356,15 @@ export function Review() {
             </div>
           ))}
           <div style={{ display: 'flex', gap: 8, marginTop: 24 }}>
-            <button className="btn primary" onClick={() => saveReview(kind, period, answers)}>
-              Save review
+            <button
+              className="btn primary"
+              disabled={!prompts.some((p) => answers[p]?.trim())}
+              onClick={() => {
+                saveReview({ kind, period, fields: answers });
+                notify(saved ? 'Review updated' : 'Review saved. +40 points');
+              }}
+            >
+              {saved ? 'Update review' : 'Save review'}
             </button>
           </div>
         </div>
@@ -296,8 +376,10 @@ export function Review() {
 /* ---------------- Settings ---------------- */
 
 export function Settings() {
-  const { entries, habits, ticks, daily, tasks, savedStats, projects, demo, email, loadBundle, notify } = useApp();
-  const [theme, setTheme] = useState<string>(localStorage.getItem('logbook.theme') ?? 'system');
+  const { snapshot, restore, local, example, setExample, saveState, email, config, setConfig, notify } = useApp();
+  const [pending, setPending] = useState<ReturnType<typeof parseBundle> | null>(null);
+  const plan = (patch: Partial<PlanConfig>) => setConfig(patch);
+  const [theme, setTheme] = useState<string>(document.documentElement.dataset.theme ?? 'system');
   const [prefs, setPrefs] = useState(loadPrefs());
 
   const applyTheme = (t: string) => {
@@ -312,7 +394,8 @@ export function Settings() {
   };
 
   const doExport = (fmt: 'json' | 'md') => {
-    const bundle = buildBundle({ projects, entries, habits, ticks, daily, tasks, savedStats });
+    if (import.meta.env.MODE === 'singlefile') return notify('Downloads are off in this preview. They work in the real app.');
+    const bundle = buildBundle(snapshot());
     if (fmt === 'json') download('logbook-export.json', JSON.stringify(bundle, null, 2), 'application/json');
     else download('logbook-export.md', toMarkdown(bundle), 'text/markdown');
   };
@@ -321,16 +404,7 @@ export function Settings() {
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const b = parseBundle(String(reader.result));
-        loadBundle({
-          projects: b.projects,
-          entries: b.entries,
-          habits: b.habits,
-          ticks: b.ticks,
-          daily: b.daily,
-          tasks: b.tasks,
-          savedStats: b.savedStats,
-        });
+        setPending(parseBundle(String(reader.result)));
       } catch (e: any) {
         notify(e.message ?? 'Could not read that file');
       }
@@ -365,6 +439,52 @@ export function Settings() {
         </div>
       </div>
       <div className="settings-grid">
+        <section className="panel">
+          <h2 style={{ marginBottom: 4 }}>Training plan</h2>
+          <div className="setting">
+            <div>
+              <strong>Week 1 starts</strong>
+              <p className="d">Always a Monday. Pick any day and it moves to that week’s Monday.</p>
+            </div>
+            <input type="date" className="input" style={{ width: 160 }} aria-label="Week 1 starts" value={config.start} onChange={(e) => e.target.value && plan({ start: dayKey(mondayOf(parseDay(e.target.value))) })} />
+          </div>
+          <div className="setting">
+            <div>
+              <strong>Nights a week after January</strong>
+              <p className="d">6 for the full split, 4 in a busy term, 3 in exam weeks.</p>
+            </div>
+            <div className="seg" role="group" aria-label="Nights a week">
+              {([6, 4, 3] as const).map((n) => (
+                <button key={n} aria-pressed={config.nights === n} onClick={() => plan({ nights: n })}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="setting">
+            <div>
+              <strong>Pool available</strong>
+              <p className="d">Off swaps the pool night for a 30-minute incline walk.</p>
+            </div>
+            <button className="btn" aria-pressed={config.pool} onClick={() => plan({ pool: !config.pool })}>
+              {config.pool ? 'On' : 'Off'}
+            </button>
+          </div>
+          <div className="setting">
+            <div>
+              <strong>My day ends at</strong>
+              <p className="d">Anything you do before this time counts for the day before, so midnight sessions land on the right day.</p>
+            </div>
+            <select className="select" style={{ width: 110 }} aria-label="My day ends at" value={config.dayEnds} onChange={(e) => plan({ dayEnds: Number(e.target.value) })}>
+              {[0, 1, 2, 3, 4, 5, 6].map((h) => (
+                <option key={h} value={h}>
+                  {String(h).padStart(2, '0')}:00
+                </option>
+              ))}
+            </select>
+          </div>
+        </section>
+
         <section className="panel">
           <h2 style={{ marginBottom: 4 }}>Appearance</h2>
           <div className="setting">
@@ -427,7 +547,7 @@ export function Settings() {
           <div className="setting">
             <div>
               <strong>Import</strong>
-              <p className="d">Load a JSON export into this view.</p>
+              <p className="d">Restore a JSON backup. It replaces what’s here, so export first.</p>
             </div>
             <label className="btn" style={{ cursor: 'pointer' }}>
               <Icon name="upload" size={16} /> Choose file
@@ -435,9 +555,44 @@ export function Settings() {
                 type="file"
                 accept="application/json"
                 style={{ display: 'none' }}
-                onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])}
+                onChange={(e) => {
+                  if (e.target.files?.[0]) doImport(e.target.files[0]);
+                  e.target.value = '';
+                }}
               />
             </label>
+          </div>
+          {pending && (
+            <div className="notice" style={{ marginTop: 12 }}>
+              <p>
+                This backup has {pending.workouts.length} sessions, {pending.entries.length} entries and {Object.keys(pending.ticks).length} ticks. Replace your current logbook with it?
+              </p>
+              <div className="g-row" style={{ marginTop: 10 }}>
+                <button
+                  className="btn primary small"
+                  onClick={() => {
+                    restore(pending)
+                      .then(() => notify('Backup restored'))
+                      .catch(() => notify('The backup couldn’t be restored'));
+                    setPending(null);
+                  }}
+                >
+                  Replace
+                </button>
+                <button className="btn ghost small" onClick={() => setPending(null)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="setting">
+            <div>
+              <strong>Example data</strong>
+              <p className="d">See what the app looks like in week 4. Your own logbook is left alone.</p>
+            </div>
+            <button className="btn" onClick={() => setExample(!example)}>
+              {example ? 'Back to mine' : 'Show example'}
+            </button>
           </div>
         </section>
 
@@ -445,11 +600,13 @@ export function Settings() {
           <h2 style={{ marginBottom: 4 }}>Account</h2>
           <div className="setting">
             <div>
-              <strong>{demo ? 'Demo mode' : (email ?? 'Signed in')}</strong>
+              <strong>{local ? 'This device only' : (email ?? 'Signed in')}</strong>
               <p className="d">
-                {demo
-                  ? 'No account — data resets on reload. Add Supabase keys to save everything.'
-                  : 'Your data is saved to your Supabase project.'}
+                {local
+                  ? saveState === 'memory'
+                    ? 'This browser isn’t letting the app store anything, so changes disappear when you close it. Export a backup to keep them.'
+                    : 'Saved in this browser. Clearing site data removes it, so export a backup now and then.'
+                  : 'Saved to your account and available on every device.'}
               </p>
             </div>
             <SignOutButton />

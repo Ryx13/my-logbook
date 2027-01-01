@@ -37,7 +37,7 @@ export function Tracker() {
               ? 'Tick each habit as you do it. A dash means it isn’t scheduled that day.'
               : view === 'month'
                 ? 'The whole month at once. Tick boxes here or in the week view; they’re the same ticks.'
-                : 'Mobility, a training session and a SEC block. Filled in from your ticks; faded days are rest days.'}
+                : 'Training, study and night skincare. Filled in from your ticks; faded days had nothing planned.'}
           </p>
         </div>
         <div className="seg" role="group" aria-label="Tracker view">
@@ -48,7 +48,7 @@ export function Tracker() {
             Month
           </button>
           <button aria-pressed={view === 'core'} onClick={() => setView('core')}>
-            Non-negotiables
+            Essentials
           </button>
         </div>
       </div>
@@ -94,7 +94,7 @@ export function Tracker() {
               <span className="tick auto" aria-hidden>
                 <Icon name="check" size={14} />
               </span>{' '}
-              Ticked by a logged entry
+              Ticked by a session or entry
             </span>
             <span>
               <span className="tick off" aria-hidden>

@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useState } from 'react';
 import type { Field, FieldType } from '../data/types';
 import { formatById, projectById } from '../data/derive';
@@ -15,19 +15,34 @@ const TYPES: [FieldType, string][] = [
   ['checkbox', 'Yes / no'],
   ['rating', 'Rating'],
   ['link', 'Link'],
-  ['checklist', 'Checklist'],
-  ['entryref', 'Link to entry'],
   ['computed', 'Calculated'],
 ];
 
 export function FormatEditor() {
   const { id = '' } = useParams();
-  const { notify } = useApp();
+  const { notify, upsertFormat } = useApp();
+  const navigate = useNavigate();
   const format = formatById(id);
   const [fields, setFields] = useState<Field[]>(format?.fields ?? []);
+  const [name, setName] = useState(format?.name ?? '');
+  const [title, setTitle] = useState(format?.titleField ?? '');
   if (!format) return <p className="empty">That format doesn't exist.</p>;
   const project = projectById(format.projectId);
-  const dirty = JSON.stringify(fields) !== JSON.stringify(format.fields);
+  const headline = fields.some((f) => f.id === title) ? title : (fields[0]?.id ?? '');
+  const dirty = JSON.stringify(fields) !== JSON.stringify(format.fields) || name !== format.name || headline !== format.titleField;
+  const save = () => {
+    if (!name.trim() || !fields.length) return notify('A format needs a name and at least one field');
+    const version = format.version + 1;
+    upsertFormat({
+      ...format,
+      name: name.trim(),
+      fields,
+      titleField: headline,
+      version,
+      history: [...format.history, { version, date: new Date().toISOString().slice(0, 10), note: `Fields: ${fields.map((f) => f.name).join(', ')}.` }],
+    });
+    notify(`Saved as version ${version}`);
+  };
 
   const update = (i: number, patch: Partial<Field>) =>
     setFields((fs) => fs.map((f, j) => (j === i ? { ...f, ...patch } : f)));
@@ -39,19 +54,19 @@ export function FormatEditor() {
       </p>
       <div className="page-head">
         <div>
-          <h1>{format.name}</h1>
+          <input className="input h1-input" aria-label="Format name" value={name} onChange={(e) => setName(e.target.value)} />
           <p className="sub">
             Version {format.version}. Existing entries keep the version they were written under.
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn ghost" onClick={() => setFields(format.fields)} disabled={!dirty}>
+          <button className="btn ghost" onClick={() => { setFields(format.fields); setName(format.name); setTitle(format.titleField); }} disabled={!dirty}>
             Discard
           </button>
           <button
             className="btn primary"
             disabled={!dirty}
-            onClick={() => notify(`Would save as version ${format.version + 1}`)}
+            onClick={save}
           >
             Save as version {format.version + 1}
           </button>
@@ -106,11 +121,34 @@ export function FormatEditor() {
             className="btn"
             style={{ marginTop: 12 }}
             onClick={() =>
-              setFields((fs) => [...fs, { id: `new${fs.length}`, name: 'New field', type: 'text' }])
+              setFields((fs) => [...fs, { id: `f${Date.now().toString(36)}`, name: 'New field', type: 'text' }])
             }
           >
             <Icon name="plus" size={16} /> Add field
           </button>
+          {fields
+            .filter((f) => f.type === 'select')
+            .map((f) => (
+              <label key={f.id} className="opt-edit">
+                <span className="label">Choices for {f.name}</span>
+                <input
+                  className="input"
+                  placeholder="Comma separated"
+                  defaultValue={(f.options ?? []).join(', ')}
+                  onBlur={(e) => update(fields.indexOf(f), { options: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })}
+                />
+              </label>
+            ))}
+          <label className="opt-edit">
+            <span className="label">Headline field</span>
+            <select className="select" value={headline} onChange={(e) => setTitle(e.target.value)}>
+              {fields.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          </label>
           {fields.some((f) => f.type === 'computed') && (
             <div className="panel" style={{ marginTop: 20 }}>
               <h3 style={{ marginBottom: 8 }}>Calculated fields</h3>
@@ -128,7 +166,7 @@ export function FormatEditor() {
                       onChange={(e) => update(fields.indexOf(f), { expr: e.target.value })}
                     />
                     <p className="hint" style={{ marginTop: 6 }}>
-                      Uses other fields in this format by their id. Runs in a sandboxed expression language, never as code.
+                      Multiply two number fields by their ids, e.g. {fields.filter((x) => x.type === 'number').map((x) => x.id).join(' * ') || 'rounds * reps'}.
                     </p>
                   </div>
                 ))}
@@ -159,6 +197,16 @@ export function FormatEditor() {
               )}
             </ul>
           </section>
+          <button
+            className="btn ghost"
+            onClick={() => {
+              upsertFormat({ ...format, archived: true });
+              notify(`${format.name} retired. Old entries keep it.`);
+              navigate(`/projects/${format.projectId}`);
+            }}
+          >
+            <Icon name="trash" size={16} /> Retire this format
+          </button>
           <p className="notice">
             Removing a field hides it from new entries. Old entries still show it, because they were written under an
             earlier version.

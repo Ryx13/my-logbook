@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Field, FieldValue } from '../data/types';
-import { formats, projects } from '../data/mock';
+import { formats, newId, projects as all } from '../data/defaults';
 import { formatsFor } from '../data/derive';
 import { useApp } from '../state';
 import { Icon } from './Icon';
@@ -11,21 +11,24 @@ import { Icon } from './Icon';
  * bottom sheet; on desktop it floats bottom-right.
  */
 export function CaptureSheet() {
-  const { capture, closeCapture, addEntry, entries, notify } = useApp();
-  const [projectId, setProjectId] = useState(capture.projectId ?? projects[0]?.id);
+  const { capture, closeCapture, saveEntry, entries, notify } = useApp();
+  const editing = capture.entry;
+  // Only projects that have something to fill in.
+  const projects = all.filter((p) => !p.archived && formatsFor(p.id).length);
+  const [projectId, setProjectId] = useState(editing?.projectId ?? (formatsFor(capture.projectId ?? '').length ? capture.projectId! : (projects[0]?.id ?? '')));
   const projectFormats = formatsFor(projectId);
-  const [formatId, setFormatId] = useState(capture.formatId ?? projectFormats[0]?.id);
+  const [formatId, setFormatId] = useState(editing?.formatId ?? capture.formatId ?? projectFormats[0]?.id);
   const format = formats.find((f) => f.id === formatId) ?? projectFormats[0];
 
-  const [values, setValues] = useState<Record<string, FieldValue>>({});
+  const [values, setValues] = useState<Record<string, FieldValue>>(editing?.values ?? {});
   const [running, setRunning] = useState(false);
   const [seconds, setSeconds] = useState(0);
-  const [manualMin, setManualMin] = useState('');
+  const [manualMin, setManualMin] = useState(editing?.durationMin ? String(editing.durationMin) : '');
   const firstInput = useRef<HTMLInputElement | null>(null);
 
   // Prefill from the last entry of this format when the field asks for it.
   useEffect(() => {
-    if (!format) return;
+    if (!format || editing) return;
     const last = entries.find((e) => e.formatId === format.id);
     const next: Record<string, FieldValue> = {};
     format.fields.forEach((f) => {
@@ -35,7 +38,9 @@ export function CaptureSheet() {
     setSeconds(0);
     setRunning(false);
     setManualMin('');
-  }, [format, entries]);
+    // Only when the format changes: a save elsewhere must not wipe what you typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [format?.id]);
 
   useEffect(() => {
     if (!running) return;
@@ -64,15 +69,29 @@ export function CaptureSheet() {
   const save = () => {
     if (!format || missing?.length) return;
     const minutes = manualMin ? Number(manualMin) : Math.round(seconds / 60);
-    addEntry({
-      id: `local-${Date.now()}`,
+    const durationMin = format.timed ? minutes || 0 : 0;
+    if (editing) {
+      saveEntry({
+        ...editing,
+        values,
+        durationMin,
+        revisions: (editing.revisions ?? 0) + 1,
+        earlier: [...(editing.earlier ?? []), { savedAt: new Date().toISOString(), values: editing.values, durationMin: editing.durationMin }],
+      });
+      closeCapture();
+      notify('Entry updated');
+      return;
+    }
+    saveEntry({
+      id: newId(),
       projectId,
       formatId: format.id,
       formatKey: format.key ?? format.id,
       formatVersion: format.version,
       at: new Date().toISOString(),
-      durationMin: format.timed ? minutes : 0,
+      durationMin,
       values,
+      revisions: 0,
     });
     closeCapture();
     notify(`Logged to ${projects.find((p) => p.id === projectId)?.name}`);
@@ -88,12 +107,12 @@ export function CaptureSheet() {
       <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="capture-title">
         <div className="sheet-head">
           <div className="sheet-head-row">
-            <h2 id="capture-title">Log an entry</h2>
+            <h2 id="capture-title">{editing ? 'Edit entry' : 'Log an entry'}</h2>
             <button className="btn ghost small" onClick={closeCapture} aria-label="Close">
               <Icon name="close" size={18} />
             </button>
           </div>
-          <div className="chip-row" role="group" aria-label="Project">
+          {!editing && <div className="chip-row" role="group" aria-label="Project">
             {projects.map((p) => (
               <button
                 key={p.id}
@@ -105,8 +124,8 @@ export function CaptureSheet() {
                 {p.name}
               </button>
             ))}
-          </div>
-          {projectFormats.length > 1 && (
+          </div>}
+          {!editing && projectFormats.length > 1 && (
             <div className="seg" role="group" aria-label="Format">
               {projectFormats.map((f) => (
                 <button key={f.id} aria-pressed={f.id === format?.id} onClick={() => setFormatId(f.id)}>
@@ -157,10 +176,10 @@ export function CaptureSheet() {
           <span className="hint">
             {missing?.length
               ? `Still needed: ${missing.map((m) => m.name).join(', ')}`
-              : `${format?.name} v${format?.version}. Saved on this device first.`}
+              : format?.name}
           </span>
           <button className="btn primary" onClick={save} disabled={!!missing?.length}>
-            Save entry
+            {editing ? 'Save changes' : 'Save entry'}
           </button>
         </div>
       </div>
@@ -210,7 +229,8 @@ function FieldInput({
             id={id}
             ref={inputRef}
             className="input"
-            inputMode="decimal"
+            type="number"
+            step="any"
             value={value === undefined || value === null ? '' : String(value)}
             placeholder={field.unit}
             onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
@@ -267,15 +287,8 @@ function FieldInput({
             ref={inputRef}
             className="input"
             placeholder="Comma separated"
-            value={Array.isArray(value) ? value.join(', ') : ''}
-            onChange={(e) =>
-              onChange(
-                e.target.value
-                  .split(',')
-                  .map((t) => t.trim())
-                  .filter(Boolean),
-              )
-            }
+            defaultValue={Array.isArray(value) ? value.join(', ') : ''}
+            onBlur={(e) => onChange(splitTags(e.target.value))}
           />
         </div>
       );
@@ -299,7 +312,13 @@ function FieldInput({
   }
 }
 
-/** Wireframe stand-in for the expression engine: handles "a * b" only. */
+const splitTags = (t: string) =>
+  t
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+/** Calculated fields: one field times another. */
 function Computed({ field, values }: { field: Field; values: Record<string, FieldValue> }) {
   const result = useMemo(() => {
     const m = field.expr?.match(/^(\w+)\s*\*\s*(\w+)$/);

@@ -1,24 +1,24 @@
 import { useApp } from '../state';
-import { groupLabels, type Habit, type HabitGroup } from '../data/tracker';
+import { useState } from 'react';
+import { newId } from '../data/defaults';
+import { dayKey, TODAY } from '../data/derive';
+import { groupLabels, groupOrder as groups, habitDetail, type Habit, type HabitGroup } from '../data/tracker';
 import { Icon } from '../components/Icon';
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const groups: HabitGroup[] = ['sec', 'body', 'mind', 'life'];
-const uid = () => `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
-/** Add, rename, reschedule and retire habits yourself — no code edits. */
 export function Habits() {
   const { habits, upsertHabit, removeHabit } = useApp();
 
   const addTo = (group: HabitGroup) =>
-    upsertHabit({ id: uid(), group, label: 'New habit', detail: '', days: [0, 1, 2, 3, 4, 5, 6] });
+    upsertHabit({ id: newId(), group, label: 'New box', days: [0, 1, 2, 3, 4, 5, 6], points: 10, since: dayKey(TODAY) });
 
   return (
     <>
       <div className="page-head">
         <div>
-          <h1>Habits</h1>
-          <p className="sub">Edit the tracker itself — add exercises, change days, retire what you’ve dropped.</p>
+          <h1>Edit boxes</h1>
+          <p className="sub">Add, rename, reschedule or retire a daily box. Retiring keeps its past ticks and points.</p>
         </div>
       </div>
 
@@ -34,7 +34,7 @@ export function Habits() {
                 <Icon name="plus" size={16} /> Add
               </button>
             </div>
-            {list.length === 0 && <p className="hint">No habits here yet.</p>}
+            {list.length === 0 && <p className="hint">Nothing here yet.</p>}
             {list.map((h) => (
               <HabitRow key={h.id} habit={h} onChange={upsertHabit} onRemove={removeHabit} />
             ))}
@@ -54,6 +54,8 @@ function HabitRow({
   onChange: (h: Habit) => void;
   onRemove: (id: string) => void;
 }) {
+  const [sure, setSure] = useState(false);
+  const builtIn = ['session', 'skin-pm', 'chore', 'steps'].includes(habit.key ?? '');
   const toggleDay = (d: number) => {
     const days = habit.days.includes(d) ? habit.days.filter((x) => x !== d) : [...habit.days, d].sort();
     onChange({ ...habit, days });
@@ -64,7 +66,7 @@ function HabitRow({
       <div>
         <input
           className="input"
-          aria-label="Habit name"
+          aria-label="Name"
           value={habit.label}
           onChange={(e) => onChange({ ...habit, label: e.target.value })}
         />
@@ -76,12 +78,24 @@ function HabitRow({
           />
           Optional (doesn’t count towards the day’s score)
         </label>
+        <label className="pts-edit">
+          <input
+            className="input"
+            inputMode="numeric"
+            aria-label={`Points for ${habit.label}`}
+            value={habit.points ?? 10}
+            onChange={(e) => onChange({ ...habit, points: Math.min(100, Number(e.target.value.replace(/\D/g, '')) || 0) })}
+          />{' '}
+          points
+        </label>
       </div>
       <input
         className="input"
-        aria-label="Details (sets, reps, how)"
-        placeholder="e.g. 3 × 10 · slow"
-        value={habit.detail ?? ''}
+        aria-label="Details"
+        placeholder="How, or how much"
+        value={builtIn ? (habitDetail(habit, TODAY) ?? '') : (habit.detail ?? '')}
+        disabled={builtIn}
+        title={builtIn ? 'Filled in from your plan each day' : undefined}
         onChange={(e) => onChange({ ...habit, detail: e.target.value })}
       />
       <div className="day-toggles" role="group" aria-label="Days">
@@ -97,8 +111,13 @@ function HabitRow({
           </button>
         ))}
       </div>
-      <button className="btn ghost small" aria-label={`Remove ${habit.label}`} onClick={() => onRemove(habit.id)}>
-        <Icon name="trash" size={16} />
+      <button
+        className={`btn small${sure ? '' : ' ghost'}`}
+        aria-label={sure ? `Yes, retire ${habit.label}` : `Retire ${habit.label}`}
+        onClick={() => (sure ? onRemove(habit.id) : setSure(true))}
+        onBlur={() => setSure(false)}
+      >
+        {sure ? 'Retire?' : <Icon name="trash" size={16} />}
       </button>
     </div>
   );

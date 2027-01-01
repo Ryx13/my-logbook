@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { projects } from '../data/mock';
 import { formatDuration } from '../data/derive';
 import { useApp } from '../state';
 import { DayGroups } from '../components/Entries';
 import { Icon } from '../components/Icon';
 
 export function Timeline() {
-  const { entries } = useApp();
+  const { entries, projects: all } = useApp();
+  const projects = all.filter((p) => !p.archived || entries.some((e) => e.projectId === p.id));
   const [query, setQuery] = useState('');
   const [active, setActive] = useState<string[]>([]);
 

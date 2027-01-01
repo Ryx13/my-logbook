@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { projects } from '../data/mock';
 import { useApp } from '../state';
 import { CaptureSheet } from './CaptureSheet';
 import { EntryDrawer } from './Entries';
@@ -8,56 +7,62 @@ import { Icon } from './Icon';
 
 const nav = [
   { to: '/', label: 'Today', icon: 'today', end: true },
+  { to: '/train', label: 'Train', icon: 'train' },
+  { to: '/skin', label: 'Skincare', icon: 'moon' },
+  { to: '/progress', label: 'Progress', icon: 'progress' },
   { to: '/tracker', label: 'Tracker', icon: 'tracker' },
   { to: '/calendar', label: 'Calendar', icon: 'calendar' },
+];
+const log = [
   { to: '/timeline', label: 'Timeline', icon: 'timeline' },
   { to: '/projects', label: 'Projects', icon: 'projects' },
   { to: '/tasks', label: 'Tasks', icon: 'tasks' },
   { to: '/stats', label: 'Statistics', icon: 'stats' },
   { to: '/review', label: 'Review', icon: 'review' },
-  { to: '/habits', label: 'Habits', icon: 'tracker' },
 ];
 
 // Pages reached from the phone's "More" menu (the rest are in the tab bar).
-const more = [...nav.slice(3), { to: '/habits', label: 'Habits', icon: 'tracker' }, { to: '/settings', label: 'Settings', icon: 'settings' }];
+const more = [
+  nav[2],
+  nav[4],
+  nav[5],
+  ...log,
+  { to: '/habits', label: 'Edit boxes', icon: 'edit' },
+  { to: '/settings', label: 'Settings', icon: 'settings' },
+];
+const saveText = { saved: 'Saved', saving: 'Saving…', error: 'Not saved', memory: 'Not saving here' };
 
 export function Layout() {
-  const { capture, openCapture, toast } = useApp();
+  const { capture, openCapture, toast, saveState, local, example, setExample } = useApp();
+  const sync = example ? 'Example data' : local && saveState === 'saved' ? 'Saved on this device' : saveText[saveState];
   const [menu, setMenu] = useState(false);
   const { pathname } = useLocation();
   const inMore = more.some((m) => pathname.startsWith(m.to)) || pathname.startsWith('/formats');
 
-  useEffect(() => setMenu(false), [pathname]);
+  useEffect(() => {
+    setMenu(false);
+    window.scrollTo({ top: 0 });
+  }, [pathname]);
 
   return (
     <div className="shell">
       <aside className="rail" aria-label="Main">
         <div className="brand">
           <span className="brand-mark">
-            <Icon name="timeline" size={16} />
+            <Icon name="train" size={16} />
           </span>
           Logbook
         </div>
-        <nav style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {nav.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.end} className="nav-link">
-              <Icon name={n.icon} />
-              {n.label}
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className="rail-projects">
-          <div className="rail-heading">Projects</div>
-          {projects
-            .filter((p) => !p.archived)
-            .map((p) => (
-              <NavLink key={p.id} to={`/projects/${p.id}`} className={`rail-project pc-${p.color}`}>
-                <span className="dot" />
-                {p.name}
+        {[nav, log].map((list, i) => (
+          <nav key={i} className="rail-nav" aria-label={i ? 'Log' : 'Main'}>
+            {list.map((n) => (
+              <NavLink key={n.to} to={n.to} end={'end' in n} className="nav-link">
+                <Icon name={n.icon} />
+                {n.label}
               </NavLink>
             ))}
-        </div>
+          </nav>
+        ))}
 
         <div className="rail-foot">
           <button className="log-btn block" onClick={() => openCapture()}>
@@ -67,7 +72,7 @@ export function Layout() {
             <Icon name="settings" /> Settings
           </NavLink>
           <div className="sync-state">
-            <span className="led" /> Saved on this device
+            <span className={`led ${saveState}`} /> {sync}
           </div>
         </div>
       </aside>
@@ -75,16 +80,24 @@ export function Layout() {
       <header className="mobile-head">
         <div className="brand" style={{ padding: 0 }}>
           <span className="brand-mark">
-            <Icon name="timeline" size={16} />
+            <Icon name="train" size={16} />
           </span>
           Logbook
         </div>
         <span className="sync-state" style={{ padding: 0 }}>
-          <span className="led" /> Saved
+          <span className={`led ${saveState}`} /> {sync}
         </span>
       </header>
 
       <main className="main">
+        {example && (
+          <div className="banner">
+            <span>You’re looking at made-up example data. Your own logbook is untouched.</span>
+            <button className="btn small" onClick={() => setExample(false)}>
+              Back to mine
+            </button>
+          </div>
+        )}
         <Outlet />
       </main>
 
@@ -93,9 +106,9 @@ export function Layout() {
           <Icon name="today" />
           Today
         </NavLink>
-        <NavLink to="/tracker">
-          <Icon name="tracker" />
-          Tracker
+        <NavLink to="/train">
+          <Icon name="train" />
+          Train
         </NavLink>
         <button className="tab-log" onClick={() => openCapture()} aria-label="Log entry">
           <span className="fab">
@@ -103,9 +116,9 @@ export function Layout() {
           </span>
           Log
         </button>
-        <NavLink to="/calendar">
-          <Icon name="calendar" />
-          Calendar
+        <NavLink to="/progress">
+          <Icon name="progress" />
+          Progress
         </NavLink>
         <button className={inMore ? 'active' : ''} onClick={() => setMenu(true)} aria-expanded={menu}>
           <Icon name="menu" />

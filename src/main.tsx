@@ -1,7 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { HashRouter, Route, Routes } from 'react-router-dom';
+import { HashRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
+import '@fontsource-variable/big-shoulders/wght.css';
+import '@fontsource/atkinson-hyperlegible-next/latin-400.css';
+import '@fontsource/atkinson-hyperlegible-next/latin-600.css';
+import '@fontsource/atkinson-hyperlegible-next/latin-700.css';
 import './styles.css';
+import './app.css';
 import { AppProvider } from './state';
 import { AuthGate } from './components/AuthGate';
 import { Layout } from './components/Layout';
@@ -13,17 +18,32 @@ import { Tasks, Stats, Review, Settings } from './pages/Other';
 import { Tracker } from './pages/TrackerPage';
 import { Calendar } from './pages/Calendar';
 import { Habits } from './pages/Habits';
+import { Train } from './pages/Train';
+import { Progress } from './pages/Progress';
+import { Skin } from './pages/Skin';
 
-// HashRouter so the wireframe also works when opened as a single file.
-// Switch to BrowserRouter (plus a Netlify redirect rule) once deployed.
+// Use the theme chosen in Settings, if there is one.
+try {
+  const theme = localStorage.getItem('logbook.theme');
+  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+} catch {
+  /* follow the system */
+}
+
+// The one-file preview runs inside another page, where the address isn't ours.
+const Router = import.meta.env.MODE === 'singlefile' ? MemoryRouter : HashRouter;
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppProvider>
       <AuthGate>
-      <HashRouter>
+      <Router>
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<Today />} />
+            <Route path="train" element={<Train />} />
+            <Route path="skin" element={<Skin />} />
+            <Route path="progress" element={<Progress />} />
             <Route path="tracker" element={<Tracker />} />
             <Route path="habits" element={<Habits />} />
             <Route path="calendar" element={<Calendar />} />
@@ -35,9 +55,10 @@ createRoot(document.getElementById('root')!).render(
             <Route path="stats" element={<Stats />} />
             <Route path="review" element={<Review />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
-      </HashRouter>
+      </Router>
       </AuthGate>
     </AppProvider>
   </StrictMode>,

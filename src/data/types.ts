@@ -63,6 +63,7 @@ export interface Format {
   history: FormatVersion[];
   /** Whether this format tracks time. Almost all do. */
   timed: boolean;
+  archived?: boolean;
 }
 
 export interface Project {
@@ -70,7 +71,7 @@ export interface Project {
   name: string;
   description: string;
   /** Index into the categorical palette (fixed order, see styles.css). */
-  color: 1 | 2 | 3 | 4;
+  color: number;
   archived: boolean;
   createdAt: string;
 }
@@ -86,8 +87,9 @@ export interface Entry {
   at: string;
   durationMin: number;
   values: Record<string, FieldValue>;
-  /** Set when the entry has been corrected; the old version is kept. */
+  /** Set when the entry has been corrected; the old versions are kept. */
   revisions?: number;
+  earlier?: { savedAt: string; values: Record<string, FieldValue>; durationMin: number }[];
 }
 
 export type TaskStatus = 'todo' | 'doing' | 'done';
@@ -107,4 +109,46 @@ export interface SavedStat {
   expr: string;
   result: string;
   detail: string;
+}
+
+/** Sets logged for one exercise. `null` means not done yet. */
+export interface SetLog {
+  unit: 'reps' | 's' | 'min';
+  done: (number | null)[];
+}
+
+/** One training session on one day. Saved as you go, finished when you say so. */
+export interface Workout {
+  id: string;
+  day: string; // the logbook day, YYYY-MM-DD
+  sessionKey: string;
+  title: string;
+  startedAt: string;
+  finishedAt?: string;
+  durationMin: number;
+  /** Keyed "block:exercise". */
+  sets: Record<string, SetLog>;
+  /** Items where you chose the swap. */
+  swapped: Record<string, boolean>;
+  /** How hard it felt, 1–10. */
+  effort?: number;
+  note?: string;
+}
+
+/** Sunday check-in (and Day 1). Weekly average weight comes from daily weights. */
+export interface CheckIn {
+  day: string;
+  waist?: number;
+  weight?: number;
+  height?: number;
+  pushups?: number;
+  pullups?: number;
+  plank?: number;
+  photos?: boolean;
+}
+
+export interface Review {
+  kind: 'week' | 'month';
+  period: string;
+  fields: Record<string, string>;
 }

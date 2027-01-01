@@ -1,203 +1,266 @@
-import { Link } from 'react-router-dom';
-import { formats as allFormats } from '../data/mock';
-import { dayKey, formatDuration, TODAY, weekMinutes } from '../data/derive';
-import { addDays, dayScore, mondayOf, overallStreak } from '../data/tracker';
 import { useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { Thumb } from '../components/Figure';
+import { nameOf } from '../components/Guided';
+import { Icon } from '../components/Icon';
+import { TickBox } from '../components/Tracker';
+import { addDays, mondayOf } from '../data/dates';
+import { dayKey, TODAY } from '../data/derive';
+import { sessionFor, skinNight, targetText } from '../data/plan';
+import { dayHolds, type Streak } from '../data/points';
+import { corePlanned, cores, dayScore, dueOn, groupLabels, groupOrder, habitDetail, planScore, pointsOf, scored, tickKey } from '../data/tracker';
 import { maybeNotify } from '../lib/reminders';
 import { useApp } from '../state';
-import { Bars } from '../components/Charts';
-import { TodayBoxes } from '../components/Tracker';
-import { EntryRow } from '../components/Entries';
-import { Icon } from '../components/Icon';
 
 export function Today() {
-  const { entries, ticks, tasks, projects, openCapture } = useApp();
-  const recent = [...entries].sort((a, b) => +new Date(b.at) - +new Date(a.at)).slice(0, 5);
-  const week = weekMinutes(entries);
-  const weekTotal = week.reduce((s, w) => s + w.minutes, 0);
-  const todayCount = entries.filter((e) => dayKey(new Date(e.at)) === dayKey(TODAY)).length;
-  const monday = mondayOf(TODAY);
-  const weekBoxes = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
-    .filter((d) => d <= TODAY)
-    .map((d) => dayScore(d, ticks))
-    .reduce((a, b) => ({ done: a.done + b.done, due: a.due + b.due }), { done: 0, due: 0 });
-  const streak = overallStreak(ticks, TODAY);
-  const todayScore = dayScore(TODAY, ticks);
-  useEffect(() => {
-    maybeNotify(todayScore.due - todayScore.done);
-  }, [todayScore.due, todayScore.done]);
-  const open = tasks.filter((t) => t.status !== 'done');
-  const due = open.filter((t) => t.due).sort((a, b) => a.due!.localeCompare(b.due!));
-  const isSunday = TODAY.getDay() === 0;
-
-  const greeting = TODAY.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-  const quickLog = [
-    { key: 'lab', label: 'Lab attempt', projectName: 'SEC', fmt: 'lab-attempt' },
-    { key: 'fin', label: 'Finisher', projectName: 'Body', fmt: 'finisher' },
-    { key: 'ses', label: 'Session', projectName: 'Body', fmt: 'session' },
-    { key: 'obs', label: 'Observation', projectName: 'Mind', fmt: 'observation' },
-  ].map((q) => {
-    const project = projects.find((p) => p.name.toLowerCase() === q.projectName.toLowerCase());
-    const formatId = project ? allFormats.find((f) => f.projectId === project.id && (f.key ?? f.id) === q.fmt)?.id : undefined;
-    return { ...q, project, formatId };
-  });
+  const { allTicks, points, level, streak, workouts, tasks, projects } = useApp();
+  const score = dayScore(TODAY, allTicks);
+  useEffect(() => maybeNotify(score.due - score.done), [score.due, score.done]);
+  const session = sessionFor(TODAY);
+  const workout = workouts.find((w) => w.day === dayKey(TODAY) && w.sessionKey === session.key);
+  const main = session.blocks.filter((b) => b.id !== 'warm').flatMap((b) => b.items);
+  const shown = main.filter((i) => i.ex);
+  const due = tasks.filter((t) => t.status !== 'done' && t.due).sort((a, b) => a.due!.localeCompare(b.due!)).slice(0, 4);
+  const earned = points.byDay[dayKey(TODAY)] ?? 0;
+  const sunday = TODAY.getDay() === 0;
 
   return (
-    <>
-      <div className="page-head">
+    <div className="today">
+      <header className="today-head">
         <div>
-          <h1>{greeting}</h1>
-          <p className="sub">
-            {todayCount ? `${todayCount} logged today.` : 'Nothing logged today yet.'}
-          </p>
+          <h1>{TODAY.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+          <p>{session.when}</p>
         </div>
-        <button className="log-btn" onClick={() => openCapture()}>
-          <Icon name="plus" size={18} /> Log entry
-        </button>
-      </div>
-
-      {isSunday && (
-        <Link
-          to="/review"
-          className="panel"
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 16,
-            marginBottom: 20,
-            textDecoration: 'none',
-            background: 'var(--action-soft)',
-            borderColor: 'transparent',
-          }}
-        >
+        <Link to="/progress" className="lvl" aria-label={`Level ${level.level}, ${level.rank.name}. ${level.toNext} points to the next level`}>
+          <b>{level.level}</b>
           <span>
-            <strong>Sunday review is ready.</strong>
-            <span className="hint" style={{ display: 'block', color: 'var(--ink-2)' }}>
-              This week's numbers are filled in. You only write the reflection.
+            <strong>{level.rank.name}</strong>
+            <span className="lvl-bar">
+              <span style={{ width: `${(level.into / level.span) * 100}%` }} />
             </span>
+            <small>{level.toNext} points to level {level.level + 1}</small>
           </span>
-          <span className="btn primary small">Start review</span>
         </Link>
-      )}
+      </header>
 
-      <div className="today-strip">
-        <div>
-          <div className="num">{formatDuration(weekTotal) || '0m'}</div>
-          <div className="what">Logged this week</div>
-        </div>
-        <div>
-          <div className="num">{entries.length}</div>
-          <div className="what">Entries in total</div>
-        </div>
-        <div>
-          <div className="num">
-            {weekBoxes.done}/{weekBoxes.due}
-          </div>
-          <div className="what">Boxes ticked this week</div>
-        </div>
-        <div>
-          <div className="num">{open.length}</div>
-          <div className="what">Open tasks</div>
-        </div>
-      </div>
+      <WeekStrip streak={streak} />
 
-      <div className="grid-2">
+      <div className="today-grid">
         <div className="stack">
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Today’s boxes</h2>
-              <Link to="/tracker">Full tracker</Link>
-            </div>
-            <TodayBoxes />
-          </section>
-
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Recent entries</h2>
-              <Link to="/timeline">Open timeline</Link>
-            </div>
-            <div style={{ margin: '0 -8px' }}>
-              {recent.map((e) => (
-                <EntryRow key={e.id} entry={e} showDay />
-              ))}
-            </div>
-          </section>
-        </div>
-
-        <div className="stack">
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Quick log</h2>
-            </div>
-            <div className="chip-row">
-              {quickLog.map(({ key, label, project, formatId }) => (
-                <button
-                  key={key}
-                  className={`chip pc-${project?.color}`}
-                  disabled={!project || !formatId}
-                  onClick={() => project && formatId && openCapture(project.id, formatId)}
-                >
-                  <span className="dot" /> {label}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Streak</h2>
-              <span className="hint">Days in a row with a box ticked</span>
-            </div>
-            <div className="streaks">
-              <div className="streak">
-                <div className="n">{streak.current}</div>
-                <div className="l">Current streak</div>
-                <div className="best">Best: {streak.best} days</div>
+          <section className={`hero k-${session.kind}`}>
+            <div className="hero-top">
+              <div>
+                <p>{session.kind === 'recovery' || session.kind === 'rest' ? 'Today' : 'Tonight'}</p>
+                <h2>{session.title}</h2>
+                <p>{session.summary}{session.time && `. ${session.time}.`}</p>
               </div>
-              <div className="streak">
-                <div className="n">{weekBoxes.done}/{weekBoxes.due}</div>
-                <div className="l">Boxes this week</div>
-              </div>
+              {session.kind !== 'rest' && (
+                <Link to="/train" className={`btn big ${workout?.finishedAt ? '' : 'primary'}`}>
+                  {workout?.finishedAt ? (
+                    <>
+                      <Icon name="check" /> Finished
+                    </>
+                  ) : (
+                    <>
+                      <Icon name="play" /> {workout ? 'Continue' : 'Open session'}
+                    </>
+                  )}
+                </Link>
+              )}
             </div>
-          </section>
-
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Time this week</h2>
-            </div>
-            <Bars rows={week} />
-          </section>
-
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Coming up</h2>
-              <Link to="/tasks">All tasks</Link>
-            </div>
-            {due.length ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {due.map((t) => {
-                  const p = projects.find((x) => x.id === t.projectId);
-                  return (
-                    <div key={t.id} className={`task pc-${p?.color}`}>
-                      <div className="t">{t.title}</div>
-                      <div className="m">
-                        <span>{p?.name}</span>
-                        <span>
-                          Due{' '}
-                          {new Date(t.due!).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="hint">Nothing with a due date.</p>
+            {shown.length > 1 && (
+              <ul className="hero-strip" aria-label="Exercises">
+                {shown.map((i, n) => (
+                  <li key={n}>
+                    <Thumb ex={i.ex} />
+                    <b>{nameOf(i)}</b>
+                    <span>{targetText(i.t)}</span>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
+
+          <Boxes earned={earned} score={score} />
+        </div>
+
+        <div className="stack">
+          <SkinCard />
+          <WeekScore />
+          {sunday && (
+            <section className="panel">
+              <h2>Sunday</h2>
+              <p className="hint" style={{ margin: '4px 0 14px' }}>Measure, then look back on the week. Each is worth 40 points.</p>
+              <div className="g-row">
+                <Link to="/progress#checkin" className="btn">Check-in</Link>
+                <Link to="/review" className="btn">Weekly review</Link>
+              </div>
+            </section>
+          )}
+          {due.length > 0 && (
+            <section className="panel">
+              <div className="panel-head">
+                <h2>Coming up</h2>
+                <Link to="/tasks">All tasks</Link>
+              </div>
+              {due.map((t) => (
+                <p key={t.id} className={`due-row pc-${projects.find((p) => p.id === t.projectId)?.color ?? 1}`}>
+                  <span className="dot" /> {t.title}
+                  <small>{new Date(t.due!).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</small>
+                </p>
+              ))}
+            </section>
+          )}
         </div>
       </div>
-    </>
+    </div>
+  );
+}
+
+/** Seven days as lanes that fill with the day's score, plus the streak. */
+function WeekStrip({ streak }: { streak: Streak }) {
+  const { allTicks } = useApp();
+  const mon = mondayOf(TODAY);
+  const planned = cores.filter((c) => corePlanned(c, TODAY)).length;
+  const need = Math.max(1, planned - 1);
+  return (
+    <section className="strip" aria-label="This week">
+      <div className={`streak-big${streak.todayDone ? ' lit' : ''}`}>
+        <Icon name="flame" size={30} />
+        <b>{streak.current}</b>
+        <span>
+          day streak
+          <small>{streak.todayDone ? 'Today counts' : `Finish ${need} of ${planned} essentials`}</small>
+        </span>
+      </div>
+      <ol className="lanes">
+        {Array.from({ length: 7 }, (_, i) => {
+          const d = addDays(mon, i);
+          const s = dayScore(d, allTicks);
+          const future = d > TODAY;
+          const held = dayHolds(d, allTicks);
+          const covered = streak.covered.has(dayKey(d));
+          return (
+            <li key={i} className={`${+d === +TODAY ? 'now' : ''}${held ? ' held' : ''}${covered ? ' covered' : ''}`}>
+              <span className="lane" title={future ? undefined : covered ? 'Covered by a rest token' : `${s.done} of ${s.due} boxes`}>
+                <span style={{ height: future || !s.due ? 0 : `${(s.done / s.due) * 100}%` }} />
+                {held && <Icon name="check" size={16} />}
+                {covered && <Icon name="shield" size={16} />}
+              </span>
+              {d.toLocaleDateString('en-GB', { weekday: 'short' })}
+            </li>
+          );
+        })}
+      </ol>
+      <p className="tokens" title="Earned every 7 days of streak. Covers one missed day.">
+        <Icon name="shield" size={18} /> <b>{streak.tokens}</b> rest {streak.tokens === 1 ? 'token' : 'tokens'}
+      </p>
+    </section>
+  );
+}
+
+function Boxes({ earned, score }: { earned: number; score: { done: number; due: number } }) {
+  const { allTicks, toggleTick } = useApp();
+  const due = dueOn(TODAY);
+  const left = score.due - score.done;
+  const essentials = due.filter((h) => h.counts);
+  const row = (h: (typeof due)[number], big = false) => {
+    const on = !!allTicks[tickKey(TODAY, h.id)];
+    return (
+      <div key={h.id} className={`box pc-${groupLabels[h.group].color}${on ? ' on' : ''}${big ? ' big' : ''}`} onClick={(e) => (e.target as HTMLElement).closest('button') || toggleTick(TODAY, h)}>
+        <TickBox habit={h} date={TODAY} label={h.label} />
+        <span className="box-text">
+          <b>{h.label}</b>
+          <small>{habitDetail(h, TODAY)}</small>
+        </span>
+        <span className="pts">{scored(h) ? `+${pointsOf(h)}` : 'Optional'}</span>
+      </div>
+    );
+  };
+  return (
+    <section className="panel boxes">
+      <div className="panel-head">
+        <h2>Today’s boxes</h2>
+        <span className="earned">
+          <b>{earned}</b> points today
+        </span>
+      </div>
+      {essentials.length > 0 && (
+        <>
+          <h3>Essentials</h3>
+          <div className="box-list">{essentials.map((h) => row(h, true))}</div>
+        </>
+      )}
+      {groupOrder.map((g) => {
+        const list = due.filter((h) => h.group === g && !h.counts);
+        return list.length ? (
+          <div key={g}>
+            <h3>{groupLabels[g].name}</h3>
+            <div className="box-list two">{list.map((h) => row(h))}</div>
+          </div>
+        ) : null;
+      })}
+      <p className="hint" style={{ marginTop: 14 }}>
+        {left > 0 ? `${left} to go. Tick them all for a 25-point bonus.` : 'Every box ticked. Perfect day, +25.'}{' '}
+        <Link to="/habits">Edit boxes</Link>
+      </p>
+    </section>
+  );
+}
+
+function SkinCard() {
+  const n = skinNight(TODAY);
+  const next = skinNight(addDays(TODAY, 1));
+  return (
+    <section className={`skin n-${n.type}`}>
+      <p>Tonight’s skincare</p>
+      <h2>{n.title}</h2>
+      {n.epilate && <p className="skin-note">Epilate first, then keep it gentle.</p>}
+      {n.warn && <p className="skin-note">{n.warn}</p>}
+      <ol>
+        {n.steps.map((s) => (
+          <li key={s.what}>
+            <b>{s.what}</b>
+            {s.how && <span> {s.how}</span>}
+          </li>
+        ))}
+      </ol>
+      <p className="skin-foot">
+        Tomorrow: {next.title}. <Link to="/skin">Full week</Link>
+      </p>
+    </section>
+  );
+}
+
+function WeekScore() {
+  const { allTicks, config } = useApp();
+  const mon = mondayOf(TODAY);
+  const s = planScore(mon, allTicks);
+  if (!s.due)
+    return (
+      <section className="panel">
+        <h2>Get ready for {new Date(config.start + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+        <p className="hint" style={{ margin: '6px 0 14px' }}>
+          Measure your waist in the morning, before food, and take front and side photos. Your seven plan boxes appear when week 1 starts.
+        </p>
+        <Link to="/progress#checkin" className="btn">
+          Record Day 1
+        </Link>
+      </section>
+    );
+  return (
+    <section className="panel">
+      <div className="panel-head" style={{ marginBottom: 8 }}>
+        <h2>Plan score this week</h2>
+        <b className="num">
+          {s.done}<small>/49</small>
+        </b>
+      </div>
+      <div className="goalbar" aria-hidden>
+        <div style={{ width: `${(s.done / 49) * 100}%` }} />
+        <i style={{ left: `${(40 / 49) * 100}%` }} />
+      </div>
+      <p className="hint">{s.done >= 40 ? '40 or more: the plan is working.' : `${40 - s.done} more to reach 40, the plan’s target for a good week.`}</p>
+    </section>
   );
 }

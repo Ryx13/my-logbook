@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { dayKey, entryTitle, formatDuration, formatTime, projectById, startOfDay, TODAY } from '../data/derive';
-import { addDays, dayScore, mondayOf, weekday, weeklyPlan } from '../data/tracker';
+import { dayKey, entryDay, entryTitle, formatDuration, formatTime, projectById, TODAY } from '../data/derive';
+import { addDays, dayScore, mondayOf } from '../data/tracker';
+import { dayPlan } from '../data/plan';
 import { useApp } from '../state';
 import { Icon } from '../components/Icon';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function Calendar() {
-  const { entries, ticks, tasks, select, openCapture } = useApp();
-  const today = startOfDay(TODAY);
+  const { entries, workouts, allTicks: ticks, tasks, select, openCapture } = useApp();
+  const today = TODAY;
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [picked, setPicked] = useState<Date>(today);
 
@@ -19,7 +20,7 @@ export function Calendar() {
 
   const byDay = new Map<string, typeof entries>();
   entries.forEach((e) => {
-    const k = dayKey(new Date(e.at));
+    const k = dayKey(entryDay(e.at));
     byDay.set(k, [...(byDay.get(k) ?? []), e]);
   });
   byDay.forEach((l) => l.sort((a, b) => +new Date(a.at) - +new Date(b.at)));
@@ -32,7 +33,8 @@ export function Calendar() {
   const pickedTasks = tasksOn(picked);
   const pickedScore = dayScore(picked, ticks);
   const pickedFuture = picked > today;
-  const plan = weeklyPlan[weekday(picked)];
+  const plan = dayPlan(picked);
+  const trained = workouts.find((w) => w.day === dayKey(picked) && w.finishedAt);
   const pickedTotal = pickedEntries.reduce((s, e) => s + e.durationMin, 0);
 
   return (
@@ -104,6 +106,13 @@ export function Calendar() {
                   >
                     <span className="cal-num">{d.getDate()}</span>
                     <span className="cal-items">
+                      {workouts
+                        .filter((w) => w.day === k && w.finishedAt)
+                        .map((w) => (
+                          <span key={w.id} className="cal-item pc-2">
+                            {w.title}
+                          </span>
+                        ))}
                       {list.slice(0, 3).map((e) => (
                         <span key={e.id} className={`cal-item pc-${projectById(e.projectId)?.color}`}>
                           {entryTitle(e)}
@@ -123,7 +132,7 @@ export function Calendar() {
                       ))}
                       {due.length > 0 && <span className="dot due" />}
                     </span>
-                    {!future && !out && (
+                    {!future && !out && score.due > 0 && (
                       <span
                         className="cal-score"
                         title={`${score.done} of ${score.due} boxes ticked`}
@@ -161,13 +170,21 @@ export function Calendar() {
           <h3 className="side-h">Planned</h3>
           <ul className="plan-list">
             {plan.map((p) => (
-              <li key={p.what} className={`pc-${projectById(p.projectId)?.color}`}>
+              <li key={p.what} className={`pc-${p.color}`}>
                 <span className="plan-time">{p.time}</span>
                 <span className="dot" />
                 <span>{p.what}</span>
               </li>
             ))}
           </ul>
+
+          {!pickedFuture && (
+            <p style={{ margin: '0 0 16px' }}>
+              <Link to={`/train?day=${dayKey(picked)}`} className="btn small">
+                {trained ? 'See this session' : 'Open this session'}
+              </Link>
+            </p>
+          )}
 
           <h3 className="side-h">Logged</h3>
           {pickedEntries.length ? (

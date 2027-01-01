@@ -44,9 +44,13 @@ export function maybeNotify(remaining: number) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const now = new Date();
   if (now.getHours() < prefs.hour) return;
-  const stamp = now.toLocaleDateString('en-CA');
-  if (localStorage.getItem('logbook.reminded') === stamp) return;
-  localStorage.setItem('logbook.reminded', stamp);
+  try {
+    const stamp = now.toLocaleDateString('en-CA');
+    if (localStorage.getItem('logbook.reminded') === stamp) return;
+    localStorage.setItem('logbook.reminded', stamp);
+  } catch {
+    return;
+  }
   new Notification('Logbook', {
     body: `${remaining} ${remaining === 1 ? 'box' : 'boxes'} still to tick today.`,
   });

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { Entry, FieldValue } from '../data/types';
 import {
   entryTitle,
@@ -128,7 +128,14 @@ function show(v: FieldValue | undefined): React.ReactNode {
 
 /** Side drawer with every field of one entry, plus its format version. */
 export function EntryDrawer() {
-  const { selected, select, notify } = useApp();
+  const { selected, select, openCapture, removeEntry, notify } = useApp();
+  const [history, setHistory] = useState(false);
+  const [sure, setSure] = useState(false);
+  const id = selected?.id;
+  useEffect(() => {
+    setHistory(false);
+    setSure(false);
+  }, [id]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && select(null);
@@ -189,14 +196,45 @@ export function EntryDrawer() {
             ))}
           </dl>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn" onClick={() => notify('Editing arrives with the database')}>
-              <Icon name="edit" size={16} /> Correct entry
+            <button
+              className="btn"
+              onClick={() => {
+                openCapture(undefined, undefined, selected);
+                select(null);
+              }}
+            >
+              <Icon name="edit" size={16} /> Edit
             </button>
-            <button className="btn ghost" onClick={() => notify('History arrives with the database')}>
-              <Icon name="history" size={16} /> {selected.revisions ? `${selected.revisions} earlier versions` : 'History'}
+            {!!selected.earlier?.length && (
+              <button className="btn ghost" aria-expanded={history} onClick={() => setHistory((h) => !h)}>
+                <Icon name="history" size={16} /> {selected.earlier.length} earlier {selected.earlier.length === 1 ? 'version' : 'versions'}
+              </button>
+            )}
+            <button
+              className={`btn${sure ? '' : ' ghost'}`}
+              onClick={() => {
+                if (!sure) return setSure(true);
+                removeEntry(selected.id);
+                select(null);
+                notify('Entry deleted');
+              }}
+            >
+              <Icon name="trash" size={16} /> {sure ? 'Delete for good?' : 'Delete'}
             </button>
           </div>
-          <p className="hint">Corrections keep the original. You can always see what this entry said before.</p>
+          {history &&
+            [...(selected.earlier ?? [])].reverse().map((v) => (
+              <div key={v.savedAt} className="notice">
+                <b>Until {new Date(v.savedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b>
+                {format?.fields
+                  .filter((f) => v.values[f.id] !== undefined && v.values[f.id] !== '' && v.values[f.id] !== null)
+                  .map((f) => (
+                    <div key={f.id}>
+                      {f.name}: {show(v.values[f.id])}
+                    </div>
+                  ))}
+              </div>
+            ))}
         </div>
       </aside>
     </>

@@ -1,46 +1,6 @@
 import { useState } from 'react';
 import type { Project } from '../data/types';
-import { habitGrid, lastDays, formatDuration } from '../data/derive';
-import { useApp } from '../state';
-
-/** Consistency grid: one row per project, one cell per day. Derived, never ticked. */
-export function HabitGrid({ days = 28 }: { days?: number }) {
-  const { entries } = useApp();
-  const rows = habitGrid(days, entries);
-  const range = lastDays(days);
-  const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-
-  return (
-    <div className="habit" role="table" aria-label={`Days with an entry, last ${days} days`}>
-      {rows.map(({ project, cells, streak }) => (
-        <div key={project.id} role="row" style={{ display: 'contents' }}>
-          <span role="rowheader" className={`habit-name pc-${project.color}`}>
-            <span className="dot" />
-            {project.name}
-          </span>
-          <span className={`habit-cells pc-${project.color}`}>
-            {cells.map((on, i) => (
-              <span
-                key={i}
-                role="cell"
-                title={`${project.name}, ${fmt(range[i])}: ${on ? 'logged' : 'nothing logged'}`}
-                aria-label={`${fmt(range[i])} ${on ? 'logged' : 'not logged'}`}
-                className={`habit-cell${on ? ' on' : ''}${i === cells.length - 1 ? ' today' : ''}`}
-              />
-            ))}
-          </span>
-          <span role="cell" className="habit-streak">
-            {streak ? `${streak}d` : 'None'}
-          </span>
-        </div>
-      ))}
-      <div className="habit-axis" aria-hidden>
-        <span>{fmt(range[0])}</span>
-        <span>Today</span>
-      </div>
-    </div>
-  );
-}
+import { formatDuration } from '../data/derive';
 
 /** Horizontal bars, e.g. time per project this week. */
 export function Bars({ rows }: { rows: { project: Project; minutes: number }[] }) {
@@ -77,10 +37,13 @@ export function LineChart({
   const [hover, setHover] = useState<number | null>(null);
   const W = 560;
   const H = height;
-  const pad = { l: 34, r: 12, t: 12, b: 24 };
+  const pad = { l: 44, r: 26, t: 14, b: 28 };
   const vals = data.map((d) => d.value);
-  const lo = Math.floor(Math.min(...vals) / 10) * 10;
-  const hi = Math.ceil(Math.max(...vals) / 10) * 10;
+  // A scale that suits the numbers: 85.1 to 88 shouldn't be drawn from 80 to 90.
+  const spread = Math.max(...vals) - Math.min(...vals);
+  const step = [1, 2, 5, 10, 20, 50, 100].find((s) => s * 2 >= spread) ?? 200;
+  const lo = Math.floor(Math.min(...vals) / step) * step;
+  const hi = Math.max(lo + step * 2, Math.ceil(Math.max(...vals) / step) * step);
   const x = (i: number) => pad.l + (i / (data.length - 1)) * (W - pad.l - pad.r);
   const y = (v: number) => pad.t + (1 - (v - lo) / (hi - lo || 1)) * (H - pad.t - pad.b);
   const ticks = [lo, (lo + hi) / 2, hi];
@@ -113,8 +76,8 @@ export function LineChart({
             </text>
           ))}
           {data.map((d, i) =>
-            i % 2 === (data.length - 1) % 2 ? (
-              <text key={d.label} x={x(i)} y={H - 6} textAnchor="middle">
+            (data.length - 1 - i) % Math.ceil(data.length / 7) === 0 ? (
+              <text key={i} x={x(i)} y={H - 6} textAnchor="middle">
                 {d.label}
               </text>
             ) : null,

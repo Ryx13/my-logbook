@@ -1,14 +1,14 @@
 import { supabase } from './supabase';
-import type { Entry, Format, Project, SavedStat, Task } from '../data/types';
-import type { DailyMeta, Habit, Ticks } from '../data/tracker';
-import { defaultHabits } from '../data/tracker';
-import { defaultFormats, defaultProjects, savedStats as defaultStats } from '../data/mock';
+import type { CheckIn, Entry, Format, Project, Review, SavedStat, Task, Workout } from '../data/types';
+import type { DailyMeta, DayMeta, Habit, Ticks } from '../data/tracker';
+import { makeDefaults } from '../data/defaults';
 
 /**
- * The persistence layer. Every function talks to Supabase as the signed-in
- * user; row-level security makes sure that only ever touches their own rows.
- * Mappers translate between the database's snake_case rows and the app's types.
+ * The persistence layer. Every call runs as the signed-in user, and row-level
+ * security limits it to their own rows. Ids are made in the app, so every save
+ * is an upsert: saving the same thing twice can't create a duplicate.
  */
+export type Settings = Record<string, any>;
 
 export interface Snapshot {
   projects: Project[];
@@ -19,7 +19,14 @@ export interface Snapshot {
   daily: DailyMeta;
   tasks: Task[];
   savedStats: SavedStat[];
+  workouts: Workout[];
+  checkins: CheckIn[];
+  reviews: Review[];
+  settings: Settings;
 }
+
+/** Bump when the built-in routine changes; older accounts are moved over once. */
+export const ROUTINE = 2;
 
 let uid = '';
 export function setUid(id: string) {
@@ -29,257 +36,199 @@ const db = () => {
   if (!supabase) throw new Error('Supabase is not configured');
   return supabase;
 };
+const ok = ({ error }: { error: any }) => {
+  if (error) throw error;
+};
 
-/* ---------- mappers ---------- */
+/** The API returns at most 1,000 rows at a time, so read long tables in pages. */
+async function all(table: string, order: string[]): Promise<any[]> {
+  const size = 1000;
+  const out: any[] = [];
+  for (let from = 0; ; from += size) {
+    let q = db().from(table).select('*');
+    order.forEach((o) => (q = q.order(o)));
+    const { data, error } = await q.range(from, from + size - 1);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if (!data || data.length < size) return out;
+  }
+}
+
+/* ---------- rows to app ---------- */
 const toProject = (r: any): Project => ({
-  id: r.id,
-  name: r.name,
-  description: r.description ?? '',
-  color: r.color,
-  archived: r.archived,
-  createdAt: r.created_at,
+  id: r.id, name: r.name, description: r.description ?? '', color: r.color, archived: r.archived, createdAt: r.created_at,
 });
 const toFormat = (r: any): Format => ({
-  id: r.id,
-  key: r.key ?? r.id,
-  projectId: r.project_id,
-  name: r.name,
-  version: r.version,
-  titleField: r.title_field,
-  timed: r.timed,
-  fields: r.fields ?? [],
-  history: r.history ?? [],
+  id: r.id, key: r.key ?? r.id, projectId: r.project_id, name: r.name, version: r.version, titleField: r.title_field,
+  timed: r.timed, fields: r.fields ?? [], history: r.history ?? [], archived: r.archived ?? false,
 });
 const toHabit = (r: any): Habit => ({
-  id: r.id,
-  group: r.grp,
-  section: r.section ?? undefined,
-  label: r.label,
-  detail: r.detail ?? undefined,
-  days: r.days ?? [],
-  counts: r.counts ?? undefined,
-  autoFrom: r.auto_from ?? undefined,
-  noScore: r.no_score ?? undefined,
+  id: r.id, key: r.key ?? undefined, group: r.grp, section: r.section || undefined, label: r.label, detail: r.detail || undefined,
+  days: r.days ?? [], counts: r.counts ?? undefined, autoFrom: r.auto_from ?? undefined, noScore: r.no_score || undefined,
+  points: r.points ?? undefined, since: r.since ?? undefined,
 });
 const toTask = (r: any): Task => ({
-  id: r.id,
-  projectId: r.project_id,
-  title: r.title,
-  due: r.due ?? undefined,
-  status: r.status,
-  note: r.note ?? undefined,
+  id: r.id, projectId: r.project_id ?? '', title: r.title, due: r.due ?? undefined, status: r.status, note: r.note || undefined,
 });
+const num = (v: any) => (v === null || v === undefined ? undefined : Number(v));
+
+/* ---------- app to rows ---------- */
+const projectRow = (p: Project, sort?: number) => ({
+  id: p.id, user_id: uid, name: p.name, description: p.description, color: p.color, archived: p.archived, ...(sort === undefined ? {} : { sort }),
+});
+const formatRow = (f: Format, sort?: number) => ({
+  id: f.id, user_id: uid, project_id: f.projectId, key: f.key ?? f.id, name: f.name, version: f.version, title_field: f.titleField,
+  timed: f.timed, fields: f.fields, history: f.history, archived: !!f.archived, ...(sort === undefined ? {} : { sort }),
+});
+const habitRow = (h: Habit, sort?: number) => ({
+  id: h.id, user_id: uid, key: h.key ?? null, grp: h.group, section: h.section ?? '', label: h.label, detail: h.detail ?? '',
+  days: h.days, counts: h.counts ?? null, auto_from: h.autoFrom ?? [], no_score: !!h.noScore, points: h.points ?? null,
+  since: h.since ?? null, ...(sort === undefined ? {} : { sort }),
+});
+const entryRow = (e: Entry) => ({
+  id: e.id, user_id: uid, project_id: e.projectId, format_id: e.formatId, format_version: e.formatVersion, at: e.at,
+  duration_min: e.durationMin, values: e.values, revisions: e.revisions ?? 0, earlier: e.earlier ?? [],
+});
+const taskRow = (t: Task) => ({
+  id: t.id, user_id: uid, project_id: t.projectId || null, title: t.title, due: t.due ?? null, status: t.status, note: t.note ?? '',
+});
+const statRow = (s: SavedStat, sort?: number) => ({ id: s.id, user_id: uid, name: s.name, expr: s.expr, ...(sort === undefined ? {} : { sort }) });
+const workoutRow = (w: Workout) => ({
+  id: w.id, user_id: uid, day: w.day, session_key: w.sessionKey, title: w.title, started_at: w.startedAt, finished_at: w.finishedAt ?? null,
+  duration_min: w.durationMin, sets: w.sets, swapped: w.swapped, effort: w.effort ?? null, note: w.note ?? null,
+});
+const checkinRow = (c: CheckIn) => ({
+  user_id: uid, day: c.day, waist: c.waist ?? null, weight: c.weight ?? null, height: c.height ?? null, pushups: c.pushups ?? null,
+  pullups: c.pullups ?? null, plank: c.plank ?? null, photos: !!c.photos,
+});
+const dailyRow = (day: string, m: DayMeta) => ({ user_id: uid, day, mood: m.mood ?? null, sleep: m.sleep ?? null, weight: m.weight ?? null });
 
 /* ---------- load ---------- */
 export async function loadAll(): Promise<Snapshot> {
-  const s = db();
-  const [proj, fmt, ent, hab, tck, day, tsk, stat] = await Promise.all([
-    s.from('projects').select('*').order('sort'),
-    s.from('formats').select('*').order('sort'),
-    s.from('entries').select('*').order('at', { ascending: false }),
-    s.from('habits').select('*').eq('archived', false).order('sort'),
-    s.from('ticks').select('*'),
-    s.from('daily').select('*'),
-    s.from('tasks').select('*').order('sort'),
-    s.from('saved_stats').select('*').order('sort'),
+  const [proj, fmt, ent, hab, tck, day, tsk, stat, wrk, chk, rev, set] = await Promise.all([
+    all('projects', ['sort', 'id']),
+    all('formats', ['sort', 'id']),
+    all('entries', ['at', 'id']),
+    all('habits', ['sort', 'id']),
+    all('ticks', ['day', 'habit_id']),
+    all('daily', ['day']),
+    all('tasks', ['sort', 'id']),
+    all('saved_stats', ['sort', 'id']),
+    all('workouts', ['day', 'id']),
+    all('checkins', ['day']),
+    all('reviews', ['period', 'id']),
+    all('settings', ['key']),
   ]);
-  const err = [proj, fmt, ent, hab, tck, day, tsk, stat].find((r) => r.error)?.error;
-  if (err) throw err;
-
-  const formats = (fmt.data ?? []).map(toFormat);
+  const formats = fmt.map(toFormat);
   const keyById = new Map(formats.map((f) => [f.id, f.key!]));
-  const entries: Entry[] = (ent.data ?? []).map((r: any) => ({
-    id: r.id,
-    projectId: r.project_id,
-    formatId: r.format_id,
-    formatKey: keyById.get(r.format_id),
-    formatVersion: r.format_version,
-    at: r.at,
-    durationMin: r.duration_min,
-    values: r.values ?? {},
-    revisions: r.revisions ?? 0,
-  }));
-  const ticks: Ticks = {};
-  (tck.data ?? []).forEach((r: any) => {
-    ticks[`${r.day}|${r.habit_id}`] = r.source;
-  });
-  const daily: DailyMeta = {};
-  (day.data ?? []).forEach((r: any) => {
-    daily[r.day] = { mood: r.mood ?? undefined, sleep: r.sleep ?? undefined };
-  });
-
   return {
-    projects: (proj.data ?? []).map(toProject),
+    projects: proj.map(toProject),
     formats,
-    entries,
-    habits: (hab.data ?? []).map(toHabit),
-    ticks,
-    daily,
-    tasks: (tsk.data ?? []).map(toTask),
-    savedStats: (stat.data ?? []).map((r: any) => ({ id: r.id, name: r.name, expr: r.expr, result: '', detail: '' })),
+    entries: ent
+      .map((r: any): Entry => ({
+        id: r.id, projectId: r.project_id, formatId: r.format_id, formatKey: keyById.get(r.format_id), formatVersion: r.format_version,
+        at: r.at, durationMin: r.duration_min, values: r.values ?? {}, revisions: r.revisions ?? 0, earlier: r.earlier ?? [],
+      }))
+      .reverse(),
+    habits: hab.filter((r: any) => !r.archived).map(toHabit),
+    ticks: Object.fromEntries(tck.map((r: any) => [`${r.day}|${r.habit_id}`, r.source])),
+    daily: Object.fromEntries(day.map((r: any) => [r.day, { mood: num(r.mood), sleep: num(r.sleep), weight: num(r.weight) }])),
+    tasks: tsk.map(toTask),
+    savedStats: stat.map((r: any) => ({ id: r.id, name: r.name, expr: r.expr, result: '', detail: '' })),
+    workouts: wrk.map((r: any): Workout => ({
+      id: r.id, day: r.day, sessionKey: r.session_key, title: r.title, startedAt: r.started_at, finishedAt: r.finished_at ?? undefined,
+      durationMin: r.duration_min, sets: r.sets ?? {}, swapped: r.swapped ?? {}, effort: num(r.effort), note: r.note ?? undefined,
+    })),
+    checkins: chk.map((r: any): CheckIn => ({
+      day: r.day, waist: num(r.waist), weight: num(r.weight), height: num(r.height), pushups: num(r.pushups), pullups: num(r.pullups),
+      plank: num(r.plank), photos: r.photos,
+    })),
+    reviews: rev.map((r: any): Review => ({ kind: r.kind, period: r.period, fields: r.fields ?? {} })),
+    settings: Object.fromEntries(set.map((r: any) => [r.key, r.value])),
   };
 }
 
-/* ---------- first-run seeding ---------- */
-export async function seedDefaults(): Promise<void> {
+/**
+ * New accounts get the routine; accounts on the old one are moved over once.
+ * Old habits, formats and unused projects are archived, never deleted, and the
+ * old ticks stay where they are. The version is written last, so a run that is
+ * cut short starts again next time; the key checks stop it adding anything twice.
+ */
+export async function ensureRoutine(snap: Snapshot, today: string): Promise<boolean> {
+  if ((snap.settings.routine?.version ?? 0) >= ROUTINE) return false;
   const s = db();
-  // Idempotency guard: never seed if this user already has projects or habits.
-  const [{ count: pCount }, { count: hCount }] = await Promise.all([
-    s.from('projects').select('id', { count: 'exact', head: true }),
-    s.from('habits').select('id', { count: 'exact', head: true }),
-  ]);
-  if ((pCount ?? 0) > 0 || (hCount ?? 0) > 0) return;
-  // Projects, keeping a slug → new id map so formats can point at them.
-  const projectRows = defaultProjects.map((p, i) => ({
-    user_id: uid,
-    name: p.name,
-    description: p.description,
-    color: p.color,
-    archived: p.archived,
-    sort: i,
-  }));
-  const { data: proj, error: pe } = await s.from('projects').insert(projectRows).select();
-  if (pe) throw pe;
-  const idByName = new Map((proj ?? []).map((r: any) => [r.name, r.id]));
-  const idBySlug = new Map(defaultProjects.map((p) => [p.id, idByName.get(p.name)]));
+  const d = makeDefaults(today, snap.projects);
+  const haveFormat = new Set(snap.formats.filter((f) => !f.archived).map((f) => f.key));
+  const haveHabit = new Set(snap.habits.map((h) => h.key).filter(Boolean));
+  const names = new Set(d.projects.map((p) => p.name.toLowerCase()));
 
-  const formatRows = defaultFormats.map((f, i) => ({
-    user_id: uid,
-    project_id: idBySlug.get(f.projectId),
-    name: f.name,
-    version: f.version,
-    title_field: f.titleField,
-    timed: f.timed,
-    fields: f.fields,
-    history: f.history,
-    sort: i,
-  }));
-  const habitRows = defaultHabits.map((h, i) => ({
-    user_id: uid,
-    grp: h.group,
-    section: h.section ?? '',
-    label: h.label,
-    detail: h.detail ?? '',
-    days: h.days,
-    counts: h.counts ?? null,
-    auto_from: h.autoFrom ?? [],
-    no_score: h.noScore ?? false,
-    sort: i,
-  }));
-  const statRows = defaultStats.map((st, i) => ({ user_id: uid, name: st.name, expr: st.expr, sort: i }));
-  const [fe, he, se] = await Promise.all([
-    s.from('formats').insert(formatRows),
-    s.from('habits').insert(habitRows),
-    s.from('saved_stats').insert(statRows),
-  ]);
-  if (fe.error) throw fe.error;
-  if (he.error) throw he.error;
-  if (se.error) throw se.error;
+  // Projects first: formats point at them.
+  ok(await s.from('projects').upsert(d.projects.map((p, i) => projectRow(p, i))));
+  const unused = snap.projects.filter((p) => !names.has(p.name.toLowerCase()) && !snap.entries.some((e) => e.projectId === p.id));
+  if (unused.length) ok(await s.from('projects').update({ archived: true }).in('id', unused.map((p) => p.id)));
+
+  const oldFormats = snap.formats.filter((f) => f.key === f.id && !f.archived);
+  if (oldFormats.length) ok(await s.from('formats').update({ archived: true }).in('id', oldFormats.map((f) => f.id)));
+  const formats = d.formats.filter((f) => !haveFormat.has(f.key));
+  if (formats.length) ok(await s.from('formats').insert(formats.map((f, i) => formatRow(f, i))));
+
+  const oldHabits = snap.habits.filter((h) => !h.key);
+  const habits = d.habits.filter((h) => !haveHabit.has(h.key));
+  if (habits.length) ok(await s.from('habits').insert(habits.map((h, i) => habitRow(h, i))));
+  if (oldHabits.length) ok(await s.from('habits').update({ archived: true }).in('id', oldHabits.map((h) => h.id)));
+
+  if (!snap.savedStats.length) ok(await s.from('saved_stats').insert(d.savedStats.map((x, i) => statRow(x, i))));
+  await saveSetting('routine', { version: ROUTINE, movedOn: today });
+  return true;
 }
 
 /* ---------- writes ---------- */
-export async function saveEntry(e: Entry): Promise<string | undefined> {
-  const { data, error } = await db()
-    .from('entries')
-    .insert({
-      user_id: uid,
-      project_id: e.projectId,
-      format_id: e.formatId,
-      format_version: e.formatVersion,
-      at: e.at,
-      duration_min: e.durationMin,
-      values: e.values,
-    })
-    .select('id')
-    .single();
-  if (error) throw error;
-  return data?.id;
+export const saveProject = async (p: Project) => ok(await db().from('projects').upsert(projectRow(p)));
+export const saveFormat = async (f: Format) => ok(await db().from('formats').upsert(formatRow(f)));
+export const saveEntry = async (e: Entry) => ok(await db().from('entries').upsert(entryRow(e)));
+export const deleteEntry = async (id: string) => ok(await db().from('entries').delete().eq('id', id));
+export const saveHabit = async (h: Habit, sort?: number) => ok(await db().from('habits').upsert(habitRow(h, sort)));
+export const archiveHabit = async (id: string) => ok(await db().from('habits').update({ archived: true }).eq('id', id));
+export const saveTask = async (t: Task) => ok(await db().from('tasks').upsert(taskRow(t)));
+export const deleteTask = async (id: string) => ok(await db().from('tasks').delete().eq('id', id));
+export const saveStat = async (st: SavedStat) => ok(await db().from('saved_stats').upsert(statRow(st)));
+export const saveWorkout = async (w: Workout) => ok(await db().from('workouts').upsert(workoutRow(w)));
+export const deleteWorkout = async (id: string) => ok(await db().from('workouts').delete().eq('id', id));
+export const saveCheckin = async (c: CheckIn) => ok(await db().from('checkins').upsert(checkinRow(c)));
+export const saveDaily = async (day: string, m: DayMeta) => ok(await db().from('daily').upsert(dailyRow(day, m)));
+export const saveSetting = async (key: string, value: any) => ok(await db().from('settings').upsert({ user_id: uid, key, value }));
+export const saveReview = async (r: Review) =>
+  ok(await db().from('reviews').upsert({ user_id: uid, ...r }, { onConflict: 'user_id,kind,period' }));
+export async function setTick(day: string, habitId: string, on: boolean) {
+  const t = db().from('ticks');
+  ok(
+    on
+      ? await t.upsert({ user_id: uid, day, habit_id: habitId, source: 'hand' })
+      : await t.delete().match({ user_id: uid, day, habit_id: habitId }),
+  );
 }
 
-export async function setTickRow(day: string, habitId: string, on: boolean, source: 'hand' | 'entry') {
-  const s = db();
-  if (on) {
-    const { error } = await s.from('ticks').upsert({ user_id: uid, day, habit_id: habitId, source });
-    if (error) throw error;
-  } else {
-    const { error } = await s.from('ticks').delete().match({ user_id: uid, day, habit_id: habitId });
-    if (error) throw error;
-  }
-}
-
-export async function setDailyRow(day: string, mood?: number, sleep?: number) {
-  const { error } = await db()
-    .from('daily')
-    .upsert({ user_id: uid, day, mood: mood ?? null, sleep: sleep ?? null });
-  if (error) throw error;
-}
-
-export async function saveHabit(h: Habit): Promise<string | undefined> {
-  const row = {
-    user_id: uid,
-    grp: h.group,
-    section: h.section ?? '',
-    label: h.label,
-    detail: h.detail ?? '',
-    days: h.days,
-    counts: h.counts ?? null,
-    auto_from: h.autoFrom ?? [],
-    no_score: h.noScore ?? false,
+/** Write a whole backup into the account. Rows with the same id are updated. */
+export async function restore(b: Snapshot): Promise<void> {
+  const put = async (table: string, rows: any[], opts?: { onConflict: string }) => {
+    for (let i = 0; i < rows.length; i += 500) ok(await db().from(table).upsert(rows.slice(i, i + 500), opts));
   };
-  const s = db();
-  // A real uuid means update; anything else is a new habit.
-  const isUuid = /^[0-9a-f-]{36}$/.test(h.id);
-  if (isUuid) {
-    const { error } = await s.from('habits').update(row).eq('id', h.id);
-    if (error) throw error;
-    return h.id;
-  }
-  const { data, error } = await s.from('habits').insert(row).select('id').single();
+  await put('projects', b.projects.map((p, i) => projectRow(p, i)));
+  await put('formats', b.formats.map((f, i) => formatRow(f, i)));
+  // Ticks point at habits, so this comes before them.
+  const { data, error } = await db().from('habits').select('id').eq('archived', false);
   if (error) throw error;
-  return data?.id;
-}
-
-export async function deleteHabit(id: string) {
-  const { error } = await db().from('habits').update({ archived: true }).eq('id', id);
-  if (error) throw error;
-}
-
-export async function saveTask(t: Task): Promise<string | undefined> {
-  const row = {
-    user_id: uid,
-    project_id: t.projectId || null,
-    title: t.title,
-    due: t.due ?? null,
-    status: t.status,
-    note: t.note ?? '',
-  };
-  const s = db();
-  if (/^[0-9a-f-]{36}$/.test(t.id)) {
-    const { error } = await s.from('tasks').update(row).eq('id', t.id);
-    if (error) throw error;
-    return t.id;
-  }
-  const { data, error } = await s.from('tasks').insert(row).select('id').single();
-  if (error) throw error;
-  return data?.id;
-}
-
-export async function saveStat(st: SavedStat): Promise<string | undefined> {
-  const row = { user_id: uid, name: st.name, expr: st.expr };
-  const s = db();
-  if (/^[0-9a-f-]{36}$/.test(st.id)) {
-    const { error } = await s.from('saved_stats').update(row).eq('id', st.id);
-    if (error) throw error;
-    return st.id;
-  }
-  const { data, error } = await s.from('saved_stats').insert(row).select('id').single();
-  if (error) throw error;
-  return data?.id;
-}
-
-export async function saveReview(kind: string, period: string, fields: Record<string, string>) {
-  const { error } = await db()
-    .from('reviews')
-    .upsert({ user_id: uid, kind, period, fields }, { onConflict: 'user_id,kind,period' });
-  if (error) throw error;
+  const keep = new Set(b.habits.map((h) => h.id));
+  const replaced = (data ?? []).map((r: any) => r.id).filter((id: string) => !keep.has(id));
+  await put('habits', b.habits.map((h, i) => ({ ...habitRow(h, i), archived: false })));
+  if (replaced.length) ok(await db().from('habits').update({ archived: true }).in('id', replaced));
+  await put('entries', b.entries.map(entryRow));
+  await put('tasks', b.tasks.map(taskRow));
+  await put('saved_stats', b.savedStats.map((x, i) => statRow(x, i)));
+  await put('ticks', Object.entries(b.ticks).filter(([k]) => keep.has(k.slice(11))).map(([k, source]) => ({ user_id: uid, day: k.slice(0, 10), habit_id: k.slice(11), source })));
+  await put('daily', Object.entries(b.daily).map(([d, m]) => dailyRow(d, m)));
+  await put('workouts', b.workouts.map(workoutRow));
+  await put('checkins', b.checkins.map(checkinRow));
+  await put('reviews', b.reviews.map((r) => ({ user_id: uid, ...r })), { onConflict: 'user_id,kind,period' });
+  await put('settings', Object.entries(b.settings).map(([key, value]) => ({ user_id: uid, key, value })));
 }

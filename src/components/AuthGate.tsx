@@ -4,40 +4,35 @@ import { useApp } from '../state';
 import { Icon } from './Icon';
 
 /**
- * Wraps the app. In demo mode it just renders the app (with a banner). With
- * Supabase configured, it shows a sign-in / sign-up screen until there's a
- * session, then renders the app once data has loaded.
+ * Signed-in gate. Without Supabase keys the logbook runs in this browser with no
+ * account. With them, it asks you to sign in and waits for your data to load.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { demo, email, ready } = useApp();
+  const { local, email, ready, loadError, retry } = useApp();
 
-  if (demo) {
-    return (
-      <>
-        <div className="demo-banner">
-          Demo mode — data resets on reload. Add your Supabase keys to save everything.
-        </div>
-        {children}
-      </>
-    );
-  }
-
+  if (local) return <>{children}</>;
   if (!email) return <SignIn />;
+  if (loadError) return <Splash label="Your logbook couldn’t be loaded. Nothing has been lost." onRetry={retry} />;
   if (!ready) return <Splash label="Loading your logbook…" />;
   return <>{children}</>;
 }
 
-function Splash({ label }: { label: string }) {
+function Splash({ label, onRetry }: { label: string; onRetry?: () => void }) {
   return (
     <div className="auth-wrap">
       <div className="auth-card">
         <div className="auth-brand">
           <span className="brand-mark">
-            <Icon name="timeline" size={18} />
+            <Icon name="train" size={18} />
           </span>
           Logbook
         </div>
         <p className="hint">{label}</p>
+        {onRetry && (
+          <button className="btn primary" onClick={onRetry}>
+            Try again
+          </button>
+        )}
       </div>
     </div>
   );
@@ -78,7 +73,7 @@ function SignIn() {
       <form className="auth-card" onSubmit={submit}>
         <div className="auth-brand">
           <span className="brand-mark">
-            <Icon name="timeline" size={18} />
+            <Icon name="train" size={18} />
           </span>
           Logbook
         </div>

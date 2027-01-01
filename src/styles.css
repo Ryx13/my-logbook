@@ -1,85 +1,161 @@
 /*
- * Design tokens.
- * Black and beige: warm nude surfaces, near-black ink and a black primary
- * button (inverted in dark mode). Four muted project hues, used only as
- * small markers (dots, bars, grid cells); text always stays in the ink colours.
+ * Design tokens. Navy and orange, taken from the plan's own drawings. Orange is
+ * for the next thing to do and for progress; the other hues only mark areas.
  */
 :root {
-  --bg: #ece4d8;
-  --surface: #f5efe6;
-  --raised: #fbf8f3;
-  --ink: #171513;
-  --ink-2: #463f37;
-  --muted: #6b6155;
-  --line: #d8cdbd;
-  --line-strong: #b9aa96;
-  --action: #171513;
-  --action-ink: #f5efe6;
-  --action-soft: #e2d6c5;
-  --good: #4d6a36;
-  --warn: #9a4a1f;
-  --focus: #9c6a45;
+  --bg: #eaeef6;
+  --surface: #ffffff;
+  --raised: #f5f7fc;
+  --ink: #17213b;
+  --ink-2: #3d4a68;
+  --muted: #5d6a88;
+  --line: #d6ddeb;
+  --line-strong: #a9b5cc;
+  --action: #f2823a;
+  --action-ink: #1d1206;
+  --action-soft: #fde5d3;
+  --accent-text: #a8460b;
+  --accent-line: #df6a1f;
+  --good: #1f7a4d;
+  --warn: #b23a1c;
+  --focus: #2c6fd1;
 
-  --p1: #3f5f78;
-  --p2: #b0612b;
-  --p3: #7d4f6e;
-  --p4: #5a6e3c;
+  --p1: #2f6fc4;
+  --p2: #e0702a;
+  --p3: #9a4fa8;
+  --p4: #14857c;
+  --p5: #5a55c9;
+  --p6: #b2405e;
+
+  --panel-fig: #f1f4fb;
+  --fig-body: #3d5078;
+  --fig-limb: #2b3a55;
+  --fig-far: #aab5c9;
+  --fig-prop: #6b7280;
+  --fig-cue: #e8742a;
+  --fig-wood: #e5d6c3;
+  --fig-woodline: #a08a6c;
+  --fig-ink: #17213b;
+  --fig-water: #d5e6fb;
+  --fig-wave: #3b82c4;
+
+  --night: #18233f;
+  --night-2: #223154;
+  --night-ink: #f0f4ff;
+  --night-soft: #b6c3e2;
+
+  --calm: #d8ebe6;
+  --bha: #dae6f5;
+  --glow: #fbe8c6;
+  --spot: #e6ddf0;
+  color-scheme: light;
 
   --font: 'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: 'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --display: 'Big Shoulders Variable', 'Arial Narrow', system-ui, sans-serif;
+  --mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
-  --r-s: 6px;
-  --r-m: 10px;
-  --r-l: 16px;
-  --shadow-sheet: 0 -8px 32px rgb(40 30 20 / 0.18);
-
-  color-scheme: light;
+  --r-s: 8px;
+  --r-m: 14px;
+  --r-l: 20px;
+  --shadow-sheet: 0 -8px 32px rgb(10 16 36 / 0.28);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #12110f;
-    --surface: #1b1916;
-    --raised: #24211d;
-    --ink: #efe6d8;
-    --ink-2: #c9bcaa;
-    --muted: #9a8e7e;
-    --line: #2f2b26;
-    --line-strong: #4a433b;
-    --action: #e8dac5;
-    --action-ink: #12110f;
-    --action-soft: #302b25;
-    --good: #9cba7c;
-    --warn: #e0925a;
-    --focus: #d9b48f;
-    --p1: #86a6c0;
-    --p2: #d58b55;
-    --p3: #bb8cac;
-    --p4: #9db276;
-    --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.5);
+    --bg: #0b1020;
+    --surface: #131a2e;
+    --raised: #1a2340;
+    --ink: #ebf0fd;
+    --ink-2: #bcc8e4;
+    --muted: #8d9abd;
+    --line: #253050;
+    --line-strong: #45537c;
+    --action: #ff9148;
+    --action-ink: #1d1206;
+    --action-soft: #3b2818;
+    --accent-text: #ffab73;
+    --accent-line: #ff9148;
+    --good: #5fcb95;
+    --warn: #ff8f6b;
+    --focus: #7db0ff;
+
+    --p1: #6ba4f2;
+    --p2: #ff9148;
+    --p3: #cf8ddb;
+    --p4: #4cc2b6;
+    --p5: #9a95f5;
+    --p6: #ee8099;
+
+    --panel-fig: #1c2644;
+    --fig-body: #8aa3d8;
+    --fig-limb: #c3d1f2;
+    --fig-far: #4a5982;
+    --fig-prop: #7380a5;
+    --fig-cue: #ff9148;
+    --fig-wood: #6b5b45;
+    --fig-woodline: #a08a6c;
+    --fig-ink: #ebf0fd;
+    --fig-water: #1b3458;
+    --fig-wave: #5b9fe0;
+
+    --night: #18223f;
+    --night-2: #24325a;
+    --night-ink: #f0f4ff;
+    --night-soft: #b6c3e2;
+
+    --calm: #17332f;
+    --bha: #1a2c4a;
+    --glow: #3a2d15;
+    --spot: #2d2444;
     color-scheme: dark;
   }
 }
 :root[data-theme='dark'] {
-  --bg: #12110f;
-  --surface: #1b1916;
-  --raised: #24211d;
-  --ink: #efe6d8;
-  --ink-2: #c9bcaa;
-  --muted: #9a8e7e;
-  --line: #2f2b26;
-  --line-strong: #4a433b;
-  --action: #e8dac5;
-  --action-ink: #12110f;
-  --action-soft: #302b25;
-  --good: #9cba7c;
-  --warn: #e0925a;
-  --focus: #d9b48f;
-  --p1: #86a6c0;
-  --p2: #d58b55;
-  --p3: #bb8cac;
-  --p4: #9db276;
-  --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.5);
+  --bg: #0b1020;
+  --surface: #131a2e;
+  --raised: #1a2340;
+  --ink: #ebf0fd;
+  --ink-2: #bcc8e4;
+  --muted: #8d9abd;
+  --line: #253050;
+  --line-strong: #45537c;
+  --action: #ff9148;
+  --action-ink: #1d1206;
+  --action-soft: #3b2818;
+  --accent-text: #ffab73;
+  --accent-line: #ff9148;
+  --good: #5fcb95;
+  --warn: #ff8f6b;
+  --focus: #7db0ff;
+
+  --p1: #6ba4f2;
+  --p2: #ff9148;
+  --p3: #cf8ddb;
+  --p4: #4cc2b6;
+  --p5: #9a95f5;
+  --p6: #ee8099;
+
+  --panel-fig: #1c2644;
+  --fig-body: #8aa3d8;
+  --fig-limb: #c3d1f2;
+  --fig-far: #4a5982;
+  --fig-prop: #7380a5;
+  --fig-cue: #ff9148;
+  --fig-wood: #6b5b45;
+  --fig-woodline: #a08a6c;
+  --fig-ink: #ebf0fd;
+  --fig-water: #1b3458;
+  --fig-wave: #5b9fe0;
+
+  --night: #18223f;
+  --night-2: #24325a;
+  --night-ink: #f0f4ff;
+  --night-soft: #b6c3e2;
+
+  --calm: #17332f;
+  --bha: #1a2c4a;
+  --glow: #3a2d15;
+  --spot: #2d2444;
   color-scheme: dark;
 }
 
@@ -179,6 +255,12 @@ code,
 .pc-4 {
   --pc: var(--p4);
 }
+.pc-5 {
+  --pc: var(--p5);
+}
+.pc-6 {
+  --pc: var(--p6);
+}
 .dot {
   display: inline-block;
   width: 10px;
@@ -191,10 +273,8 @@ code,
 /* ---------- Shell ---------- */
 .shell {
   display: grid;
-  grid-template-columns: 232px 1fr;
+  grid-template-columns: 224px minmax(0, 1fr);
   min-height: 100vh;
-  /* Paint the rail column full height, even past a sticky rail. */
-  background: linear-gradient(to right, var(--surface) 231px, var(--line) 231px, var(--line) 232px, var(--bg) 232px);
 }
 
 .rail {
