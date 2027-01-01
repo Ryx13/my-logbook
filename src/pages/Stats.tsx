@@ -28,7 +28,7 @@ const mins = (n: number) => formatDuration(Math.round(n)) || '0m';
 const nice = (k: string) => parseDay(k).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 export function Stats() {
-  const { allTicks, workouts, entries, daily, checkins, points, streak, notify } = useApp();
+  const { allTicks, workouts, entries, daily, checkins, points, streak, settings, notify } = useApp();
   const [period, setPeriod] = useState<Period>('30');
   const src = { ticks: allTicks, workouts, entries, daily, checkins, byDay: points.byDay, dayOf: entryDay, today: TODAY };
   const today = dayKey(TODAY);
@@ -49,11 +49,11 @@ export function Stats() {
       all: dayRows(src, first, TODAY),
       train: training(workouts, dayKey(from), today),
       trainBefore: before ? training(workouts, before[0].key, before[before.length - 1].key) : null,
-      habits: habitStats(allTicks, rows, first, TODAY),
+      habits: habitStats(allTicks, rows, first, TODAY, settings.streaksBefore),
       patterns: patterns(rows, allTicks),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [period, allTicks, workouts, entries, daily, checkins, points, today]);
+  }, [period, allTicks, workouts, entries, daily, checkins, points, settings, today]);
   const empty = !Object.keys(allTicks).length && !workouts.length && !entries.length && !Object.keys(daily).length;
 
   const csv = () => {

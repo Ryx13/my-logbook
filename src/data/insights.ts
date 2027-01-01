@@ -2,7 +2,7 @@ import { addDays, dayKey, mondayOf, parseDay, weekday } from './dates';
 import { exercises, shortName } from './exercises';
 import { exOfKey } from './plan';
 import { bests, setsDone } from './points';
-import { dayScore, habits, isScheduled, tickKey, type DailyMeta, type Habit, type Ticks } from './tracker';
+import { dayScore, habitRun, habits, isScheduled, tickKey, type DailyMeta, type Habit, type Ticks } from './tracker';
 import type { CheckIn, Entry, Workout } from './types';
 
 /** Everything the Stats page shows, worked out from the record. */
@@ -109,7 +109,7 @@ export interface HabitStat {
   best: number;
   last?: string;
 }
-export function habitStats(ticks: Ticks, rows: DayRow[], first: Date, today: Date): HabitStat[] {
+export function habitStats(ticks: Ticks, rows: DayRow[], first: Date, today: Date, before: Record<string, number> = {}): HabitStat[] {
   return habits.map((habit) => {
     let done = 0;
     let due = 0;
@@ -120,16 +120,7 @@ export function habitStats(ticks: Ticks, rows: DayRow[], first: Date, today: Dat
       if (on || +r.date !== +today) due++;
     });
     // Streaks always use the whole record, whatever period is shown.
-    let run = 0;
-    let best = 0;
-    let last: string | undefined;
-    for (let d = first; d <= today; d = addDays(d, 1)) {
-      if (ticks[tickKey(d, habit.id)]) {
-        run++;
-        best = Math.max(best, run);
-        last = dayKey(d);
-      } else if (isScheduled(habit, d) && +d !== +today) run = 0;
-    }
+    const { run, best, last } = habitRun(habit, ticks, first, today, before[habit.key ?? '']);
     return { habit, done, due, pct: due ? (done / due) * 100 : undefined, streak: run, best, last };
   });
 }

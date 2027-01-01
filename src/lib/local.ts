@@ -1,5 +1,7 @@
 import type { Snapshot } from './db';
 import { makeDefaults } from '../data/defaults';
+import { dayKey, TODAY } from '../data/derive';
+import { APP_STREAKS } from '../data/tracker';
 
 /** Without an account the logbook is kept in this browser. */
 const KEY = 'logbook.v2';
@@ -7,12 +9,18 @@ const KEY = 'logbook.v2';
 export function emptySnapshot(today: string): Snapshot {
   const d = makeDefaults(today);
   return {
-    ...d, entries: [], ticks: {}, daily: {}, tasks: [], workouts: [], checkins: [], reviews: [], settings: { draft: 3 },
+    ...d, entries: [], ticks: {}, daily: {}, tasks: [], workouts: [], checkins: [], reviews: [], settings: { draft: 4 },
   };
 }
 /** Logbooks started on the first draft get the later routine, once. Your own edits to names and points stay. */
 function update(s: Snapshot): Snapshot {
-  return later(first(s));
+  return streaks(later(first(s)));
+}
+/** Draft 4: Duolingo and TryHackMe, from today. */
+function streaks(s: Snapshot): Snapshot {
+  if (s.settings?.draft >= 4) return s;
+  const add = makeDefaults(dayKey(TODAY), s.projects).habits.filter((h) => APP_STREAKS.includes(h.key ?? '') && !s.habits.some((x) => x.key === h.key));
+  return { ...s, habits: [...s.habits, ...add], settings: { ...s.settings, draft: 4 } };
 }
 /** Draft 3: bed by 02:00, and a daytime treadmill box in place of the run. */
 function later(s: Snapshot): Snapshot {

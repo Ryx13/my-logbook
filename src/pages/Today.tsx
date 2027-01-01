@@ -9,7 +9,7 @@ import { addDays, mondayOf } from '../data/dates';
 import { dayKey, TODAY } from '../data/derive';
 import { sessionFor, skinNight, targetText } from '../data/plan';
 import { dayHolds, type Streak } from '../data/points';
-import { corePlanned, cores, dayScore, dueOn, groupLabels, groupOrder, habitDetail, planScore, pointsOf, scored, tickKey } from '../data/tracker';
+import { APP_STREAKS, habitRun, corePlanned, cores, dayScore, dueOn, groupLabels, groupOrder, habitDetail, planScore, pointsOf, scored, tickKey } from '../data/tracker';
 import { maybeNotify } from '../lib/reminders';
 import { useApp } from '../state';
 
@@ -162,10 +162,16 @@ function WeekStrip({ streak }: { streak: Streak }) {
 }
 
 function Boxes({ earned, score }: { earned: number; score: { done: number; due: number } }) {
-  const { allTicks, toggleTick } = useApp();
+  const { allTicks, toggleTick, settings } = useApp();
   const due = dueOn(TODAY);
+  const before: Record<string, number> = settings.streaksBefore ?? {};
   const left = score.due - score.done;
   const essentials = due.filter((h) => h.counts);
+  const detail = (h: (typeof due)[number]) => {
+    if (!h.key || !APP_STREAKS.includes(h.key)) return habitDetail(h, TODAY);
+    const { run } = habitRun(h, allTicks, TODAY, TODAY, before[h.key]);
+    return run ? `${run}-day streak` : h.detail;
+  };
   const row = (h: (typeof due)[number], big = false) => {
     const on = !!allTicks[tickKey(TODAY, h.id)];
     return (
@@ -173,7 +179,7 @@ function Boxes({ earned, score }: { earned: number; score: { done: number; due: 
         <TickBox habit={h} date={TODAY} label={h.label} />
         <span className="box-text">
           <b>{h.label}</b>
-          <small>{habitDetail(h, TODAY)}</small>
+          <small>{detail(h)}</small>
         </span>
         <span className="pts">{scored(h) ? `+${pointsOf(h)}` : 'Optional'}</span>
       </div>

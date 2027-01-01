@@ -1,8 +1,9 @@
 import { useApp } from '../state';
 import { useState } from 'react';
+import { parseDay } from '../data/dates';
 import { newId } from '../data/defaults';
 import { dayKey, TODAY } from '../data/derive';
-import { groupLabels, groupOrder as groups, habitDetail, type Habit, type HabitGroup } from '../data/tracker';
+import { APP_STREAKS, groupLabels, groupOrder as groups, habitDetail, type Habit, type HabitGroup } from '../data/tracker';
 import { Icon } from '../components/Icon';
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -54,6 +55,9 @@ function HabitRow({
   onChange: (h: Habit) => void;
   onRemove: (id: string) => void;
 }) {
+  const { settings, setSetting } = useApp();
+  const before: Record<string, number> = settings.streaksBefore ?? {};
+  const key = habit.key ?? '';
   const [sure, setSure] = useState(false);
   const builtIn = ['session', 'skin-pm', 'chore', 'steps'].includes(habit.key ?? '');
   const toggleDay = (d: number) => {
@@ -88,6 +92,19 @@ function HabitRow({
           />{' '}
           points
         </label>
+        {APP_STREAKS.includes(key) && (
+          <label className="pts-edit" style={{ marginLeft: 14 }}>
+            <input
+              className="input"
+              inputMode="numeric"
+              aria-label={`${habit.label} streak before you started this logbook`}
+              value={before[key] ?? ''}
+              placeholder="0"
+              onChange={(e) => setSetting('streaksBefore', { ...before, [key]: Math.min(99999, Number(e.target.value.replace(/\D/g, '')) || 0) })}
+            />{' '}
+            day streak before {habit.since ? parseDay(habit.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'this'}
+          </label>
+        )}
       </div>
       <input
         className="input"

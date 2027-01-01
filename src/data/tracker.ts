@@ -58,6 +58,8 @@ export const defaultHabits: Seed[] = [
   { key: 'revisit', group: 'study', label: 'Revisit one stuck concept', detail: 'The thing that tripped you up this week', days: [6], points: 20 },
   { key: 'work', group: 'study', label: 'Work prep', detail: 'Product study, demo practice or pentest prep', days: [0, 2, 4], autoFrom: ['work-prep'], points: 20 },
   { key: 'reading', group: 'study', label: 'Read 5+ pages', detail: 'A book, not a screen', days: ALL, autoFrom: ['reading'], points: 10 },
+  { key: 'duolingo', group: 'study', label: 'Duolingo', detail: 'One lesson keeps the streak', days: ALL, points: 10 },
+  { key: 'tryhackme', group: 'study', label: 'TryHackMe', detail: 'Answer one question to keep the streak', days: ALL, points: 10 },
 ];
 
 export let habits: Habit[] = [];
@@ -204,6 +206,28 @@ export interface DayMeta {
   walk?: number;
 }
 export type DailyMeta = Record<string, DayMeta>;
+
+/** Boxes that follow a streak kept in another app. */
+export const APP_STREAKS = ['duolingo', 'tryhackme'];
+
+/**
+ * Current and best run for one box. `before` is a streak you already had when
+ * the box began; it counts until the first missed day.
+ */
+export function habitRun(h: Habit, ticks: Ticks, first: Date, today: Date, before = 0) {
+  const since = h.since ? parseDay(h.since) : first;
+  let run = before;
+  let best = before;
+  let last: string | undefined;
+  for (let d = since < first ? since : first; d <= today; d = addDays(d, 1)) {
+    if (ticks[tickKey(d, h.id)]) {
+      run++;
+      best = Math.max(best, run);
+      last = dayKey(d);
+    } else if (isScheduled(h, d) && +d !== +today) run = 0;
+  }
+  return { run, best, last };
+}
 
 /** First day with any tick, or undefined. */
 export function firstTick(ticks: Ticks): string | undefined {
