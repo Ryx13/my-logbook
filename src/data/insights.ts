@@ -13,6 +13,8 @@ export interface Source {
   daily: DailyMeta;
   checkins: CheckIn[];
   byDay: Record<string, number>;
+  /** Rand saved per day. */
+  saved: Record<string, number>;
   dayOf: (iso: string) => Date;
   today: Date;
 }
@@ -25,6 +27,7 @@ export interface DayRow {
   sets: number;
   trainMin: number;
   studyMin: number;
+  saved: number;
   sleep?: number;
   mood?: number;
   steps?: number;
@@ -40,6 +43,7 @@ export function firstDay(s: Source): Date | undefined {
     ...s.entries.map((e) => dayKey(s.dayOf(e.at))),
     ...Object.keys(s.daily).filter((k) => Object.values(s.daily[k]).some((v) => v !== undefined)),
     ...s.checkins.map((c) => c.day),
+    ...Object.keys(s.saved),
   ].sort();
   return keys[0] ? parseDay(keys[0]) : undefined;
 }
@@ -69,6 +73,7 @@ export function dayRows(s: Source, from: Date, to: Date): DayRow[] {
       sets: train.get(key)?.sets ?? 0,
       trainMin: train.get(key)?.min ?? 0,
       studyMin: study.get(key) ?? 0,
+      saved: s.saved[key] ?? 0,
       ...s.daily[key],
     });
   }
@@ -235,10 +240,10 @@ export function toCsv(rows: DayRow[], ticks: Ticks, workouts: Workout[]): string
     const safe = typeof v === 'string' && /^[=+\-@]/.test(s) ? `'${s}` : s;
     return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
-  const head = ['date', 'points', 'boxes_done', 'boxes_planned', 'session', 'effort', 'training_min', 'sets', 'study_work_min', 'sleep_h', 'mood', 'steps', 'daytime_treadmill_min', 'weight_kg', ...habits.map((h) => h.label)];
+  const head = ['date', 'points', 'boxes_done', 'boxes_planned', 'session', 'effort', 'training_min', 'sets', 'study_work_min', 'saved_rand', 'sleep_h', 'mood', 'steps', 'daytime_treadmill_min', 'weight_kg', ...habits.map((h) => h.label)];
   const body = rows.map((r) => {
     const w = workouts.find((x) => x.day === r.key && setsDone(x));
-    return [r.key, r.points, r.done, dayScore(r.date, ticks).due, w?.title, w?.effort, r.trainMin, r.sets, r.studyMin, r.sleep, r.mood, r.steps, r.walk, r.weight, ...habits.map((h) => (ticks[tickKey(r.date, h.id)] ? 1 : isScheduled(h, r.date) ? 0 : ''))];
+    return [r.key, r.points, r.done, dayScore(r.date, ticks).due, w?.title, w?.effort, r.trainMin, r.sets, r.studyMin, r.saved || '', r.sleep, r.mood, r.steps, r.walk, r.weight, ...habits.map((h) => (ticks[tickKey(r.date, h.id)] ? 1 : isScheduled(h, r.date) ? 0 : ''))];
   });
   return [head, ...body].map((l) => l.map(q).join(',')).join('\n');
 }

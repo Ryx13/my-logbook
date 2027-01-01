@@ -11,6 +11,7 @@ const nav = [
   { to: '/skin', label: 'Skincare', icon: 'moon' },
   { to: '/progress', label: 'Progress', icon: 'progress' },
   { to: '/stats', label: 'Stats', icon: 'stats' },
+  { to: '/savings', label: 'Savings', icon: 'savings' },
   { to: '/tracker', label: 'Tracker', icon: 'tracker' },
   { to: '/calendar', label: 'Calendar', icon: 'calendar' },
 ];
@@ -23,10 +24,7 @@ const log = [
 
 // Pages reached from the phone's "More" menu (the rest are in the tab bar).
 const more = [
-  nav[2],
-  nav[4],
-  nav[5],
-  nav[6],
+  ...nav.filter((n) => !['/', '/train', '/progress'].includes(n.to)),
   ...log,
   { to: '/habits', label: 'Edit boxes', icon: 'edit' },
   { to: '/settings', label: 'Settings', icon: 'settings' },

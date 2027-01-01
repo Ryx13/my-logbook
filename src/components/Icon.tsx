@@ -34,6 +34,7 @@ const paths: Record<string, string> = {
   swap: 'M4 7h11l-3-3M16 13H5l3 3',
   video: 'M3 5h14v10H3zM8.500 8l3.500 2-3.500 2z',
   minus: 'M4 10h12',
+  savings: 'M3 6h12a2 2 0 0 1 2 2v7H5a2 2 0 0 1-2-2zM3 6l9-3v3M13.500 11h.01',
   menu: 'M4 6h12M4 10h12M4 14h12',
 };
 

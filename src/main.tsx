@@ -20,6 +20,7 @@ import { Calendar } from './pages/Calendar';
 import { Habits } from './pages/Habits';
 import { Train } from './pages/Train';
 import { Progress } from './pages/Progress';
+import { Savings } from './pages/Savings';
 import { Stats } from './pages/Stats';
 import { Skin } from './pages/Skin';
 
@@ -45,6 +46,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="train" element={<Train />} />
             <Route path="skin" element={<Skin />} />
             <Route path="progress" element={<Progress />} />
+            <Route path="savings" element={<Savings />} />
             <Route path="tracker" element={<Tracker />} />
             <Route path="habits" element={<Habits />} />
             <Route path="calendar" element={<Calendar />} />

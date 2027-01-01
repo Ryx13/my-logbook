@@ -4,6 +4,7 @@ import { setFormats, setProjects } from './data/defaults';
 import { dayKey, entryDay, refreshToday, TODAY } from './data/derive';
 import { defaultConfig, setPlanConfig, SKILLS, type PlanConfig } from './data/plan';
 import { firstTick, impliedTicks, setHabits, tickKey, type DayMeta, type Habit, type Ticks } from './data/tracker';
+import { readSavings } from './data/savings';
 import { ledger, levelOf, mainStreak, type Ledger, type Streak } from './data/points';
 import { isSupabase, supabase } from './lib/supabase';
 import * as db from './lib/db';
@@ -243,6 +244,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       checkins: snap.checkins,
       reviews: snap.reviews,
       milestonesDone: Object.values(snap.settings.milestones ?? {}).filter(Boolean).length,
+      savings: readSavings(snap.settings),
       skillStages: SKILLS.reduce((a, k) => a + (snap.settings.skills?.[k.id] ?? 0), 0),
     });
     return { allTicks, points, level: levelOf(points.total), streak: mainStreak(allTicks, firstTick(allTicks), TODAY) };

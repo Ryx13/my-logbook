@@ -1,4 +1,5 @@
 import type { Snapshot } from './db';
+import { boxKey, goalKey, payKey } from '../data/savings';
 import { emptySnapshot } from './local';
 import { addDays, dayKey, mondayOf } from '../data/dates';
 import { aim, config, defaultConfig, itemKey, sessionFor, setPlanConfig } from '../data/plan';
@@ -52,6 +53,10 @@ export function sampleSnapshot(today: Date): Snapshot {
   entry('work-prep', 2, 30, { did: 'Example: rehearsed a product demo', kind: 'Demo practice' });
   entry('lab-attempt', 6, 140, { target: 'Example box', difficulty: 'Medium', rooted: true, technique: ['example'] });
   s.settings = { config: cfg, skills: { pull: 0, hs: 1 }, milestones: {} };
+  // Example savings: a box or two most days.
+  for (let i = 0; i < span; i++) if (i % 3) s.settings[boxKey(((i * 37) % 120) + 1)] = { on: dayKey(addDays(start, i)) };
+  s.settings[goalKey('example')] = { name: 'Example: exam fee', target: 4000, created: start.toISOString() };
+  s.settings[payKey('example')] = { goal: 'example', amount: 650, day: dayKey(addDays(start, 4)) };
   setPlanConfig(keep);
   return s;
 }

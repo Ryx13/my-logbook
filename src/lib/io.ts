@@ -1,5 +1,6 @@
 import type { Snapshot } from './db';
 import { entryTitle, formatDuration, projectById } from '../data/derive';
+import { rand, readSavings, TOTAL } from '../data/savings';
 import { shortName } from '../data/exercises';
 import { exOfKey } from '../data/plan';
 
@@ -22,6 +23,10 @@ export function toMarkdown(b: ExportBundle): string {
   });
   out.push('', `## Check-ins (${b.checkins.length})`, '');
   b.checkins.forEach((c) => out.push(`- ${c.day}: waist ${c.waist ?? '–'} cm, weight ${c.weight ?? '–'} kg`));
+  const money = readSavings(b.settings);
+  out.push('', `## Savings (R200 challenge: ${rand(money.saved)} of ${rand(TOTAL)})`, '');
+  money.goals.forEach((g) => out.push(`- ${g.name}: ${rand(g.saved)} of ${rand(g.target)}`));
+  money.list.forEach((x) => out.push(`- ${x.day}: ${x.label} ${rand(x.amount)}`));
   out.push('', `## Entries (${b.entries.length})`, '');
   b.entries.forEach((e) => {
     const dur = e.durationMin ? ` · ${formatDuration(e.durationMin)}` : '';

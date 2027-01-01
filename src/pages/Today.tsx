@@ -8,6 +8,7 @@ import { TickBox } from '../components/Tracker';
 import { addDays, mondayOf } from '../data/dates';
 import { dayKey, TODAY } from '../data/derive';
 import { sessionFor, skinNight, targetText } from '../data/plan';
+import { rand, readSavings, TOTAL } from '../data/savings';
 import { dayHolds, type Streak } from '../data/points';
 import { APP_STREAKS, habitRun, corePlanned, cores, dayScore, dueOn, groupLabels, groupOrder, habitDetail, planScore, pointsOf, scored, tickKey } from '../data/tracker';
 import { maybeNotify } from '../lib/reminders';
@@ -89,6 +90,7 @@ export function Today() {
           <Numbers />
           <SkinCard />
           <WeekScore />
+          <SavingsCard />
           {sunday && (
             <section className="panel">
               <h2>Sunday</h2>
@@ -295,6 +297,29 @@ function SkinCard() {
       )}
       <p className="skin-foot">
         {part === 'am' ? 'Outside? Reapply sunscreen every 2 hours and after heavy sweating.' : `Tomorrow: ${next.title}.`} <Link to="/skin">Full week</Link>
+      </p>
+    </section>
+  );
+}
+
+function SavingsCard() {
+  const { settings } = useApp();
+  const s = readSavings(settings);
+  const today = s.byDay[dayKey(TODAY)];
+  return (
+    <section className="panel">
+      <div className="panel-head" style={{ marginBottom: 8 }}>
+        <h2>Savings</h2>
+        <b className="num">
+          {rand(s.saved)}
+          <small>/{rand(TOTAL)}</small>
+        </b>
+      </div>
+      <div className="goalbar" aria-hidden>
+        <div style={{ width: `${(s.saved / TOTAL) * 100}%` }} />
+      </div>
+      <p className="hint">
+        {today && today > 0 ? `${rand(today)} saved today.` : `${s.boxes.size} of 200 boxes ticked.`} <Link to="/savings">Open savings</Link>
       </p>
     </section>
   );

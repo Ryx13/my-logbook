@@ -9,6 +9,7 @@ import { shortName } from '../data/exercises';
 import { buckets, dayRows, firstDay, habitStats, mean, patterns, rate, sum, toCsv, training, weekdays, type DayRow } from '../data/insights';
 import { exOfKey } from '../data/plan';
 import { setsDone } from '../data/points';
+import { rand, readSavings } from '../data/savings';
 import { dayScore, dueOn, groupLabels, habitDetail, tickKey } from '../data/tracker';
 import type { SavedStat } from '../data/types';
 import { download } from '../lib/io';
@@ -30,7 +31,8 @@ const nice = (k: string) => parseDay(k).toLocaleDateString('en-GB', { day: 'nume
 export function Stats() {
   const { allTicks, workouts, entries, daily, checkins, points, streak, settings, notify } = useApp();
   const [period, setPeriod] = useState<Period>('30');
-  const src = { ticks: allTicks, workouts, entries, daily, checkins, byDay: points.byDay, dayOf: entryDay, today: TODAY };
+  const money = useMemo(() => readSavings(settings), [settings]);
+  const src = { ticks: allTicks, workouts, entries, daily, checkins, byDay: points.byDay, saved: money.byDay, dayOf: entryDay, today: TODAY };
   const today = dayKey(TODAY);
   const d = useMemo(() => {
     // Averages start with this routine; ticks from the old one only show in the year.
@@ -58,7 +60,7 @@ export function Stats() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [period, allTicks, workouts, entries, daily, checkins, points, settings, today]);
-  const empty = !Object.keys(allTicks).length && !workouts.length && !entries.length && !Object.keys(daily).length;
+  const empty = !Object.keys(allTicks).length && !workouts.length && !entries.length && !Object.keys(daily).length && !money.list.length;
 
   const csv = () => {
     if (import.meta.env.MODE === 'singlefile') return notify('Downloads are off in this preview. They work in the real app.');
@@ -238,6 +240,7 @@ function DayRecord({ k, row }: { k: string; row?: DayRow }) {
     row?.walk && `${row.walk} min daytime treadmill`,
     (c?.weight ?? row?.weight) && `${c?.weight ?? row?.weight} kg`,
     c?.waist && `Waist ${c.waist} cm`,
+    row?.saved && `${rand(row.saved)} saved`,
   ].filter(Boolean);
   const open = +date === +TODAY;
   return (
@@ -320,13 +323,13 @@ function DayRecord({ k, row }: { k: string; row?: DayRow }) {
 
 /* ---------- charts ---------- */
 function PointsChart({ rows }: { rows: DayRow[] }) {
-  const [what, setWhat] = useState<'points' | 'sets' | 'trainMin' | 'studyMin'>('points');
+  const [what, setWhat] = useState<'points' | 'sets' | 'trainMin' | 'studyMin' | 'saved'>('points');
   const [at, setAt] = useState<number | null>(null);
-  const list = buckets(rows).map((b) => ({ ...b, v: sum(b.rows.map((r) => r[what])) }));
+  const list = buckets(rows).map((b) => ({ ...b, v: Math.max(0, sum(b.rows.map((r) => r[what]))) }));
   const top = Math.max(1, ...list.map((l) => l.v));
   const weekly = rows.length > 31;
   const every = Math.ceil(list.length / 7);
-  const text = (v: number) => (what === 'points' || what === 'sets' ? n0(v) : mins(v));
+  const text = (v: number) => what === 'saved' ? rand(Math.round(v)) : (what === 'points' || what === 'sets' ? n0(v) : mins(v));
   const shown = at !== null ? list[at] : undefined;
   return (
     <section className="panel">
@@ -337,6 +340,7 @@ function PointsChart({ rows }: { rows: DayRow[] }) {
           <option value="sets">Sets</option>
           <option value="trainMin">Training time</option>
           <option value="studyMin">Study and work time</option>
+          <option value="saved">Savings</option>
         </select>
       </div>
       <p className="readout">
@@ -499,7 +503,7 @@ function Training({ t, day }: { t: ReturnType<typeof training>; day: number }) {
 }
 
 function Records({ rows, bestStreak }: { rows: DayRow[]; bestStreak: number }) {
-  const top = (k: 'points' | 'sets' | 'studyMin' | 'steps') => rows.reduce<DayRow | undefined>((a, r) => ((r[k] ?? 0) > (a?.[k] ?? 0) ? r : a), undefined);
+  const top = (k: 'points' | 'sets' | 'studyMin' | 'steps' | 'saved') => rows.reduce<DayRow | undefined>((a, r) => ((r[k] ?? 0) > (a?.[k] ?? 0) ? r : a), undefined);
   const weeks = new Map<string, number>();
   rows.forEach((r) => weeks.set(dayKey(mondayOf(r.date)), (weeks.get(dayKey(mondayOf(r.date))) ?? 0) + r.points));
   const week = [...weeks.entries()].sort((a, b) => b[1] - a[1])[0];
@@ -511,6 +515,7 @@ function Records({ rows, bestStreak }: { rows: DayRow[]; bestStreak: number }) {
     ['Best week', `${n0(week?.[1] ?? 0)} points`, week?.[1] ? week[0] : undefined],
     ['Most sets in a day', String(top('sets')?.sets ?? 0), top('sets')?.key],
     ['Most study in a day', mins(top('studyMin')?.studyMin ?? 0), top('studyMin')?.key],
+    ['Most saved in a day', rand(top('saved')?.saved ?? 0), top('saved')?.key],
     ['Most steps', n0(top('steps')?.steps ?? 0), top('steps')?.key],
   ];
   return (

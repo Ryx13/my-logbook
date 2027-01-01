@@ -1,6 +1,7 @@
 import { addDays, dayKey, parseDay } from './dates';
 import type { CheckIn, Review, Workout } from './types';
 import { exOfKey } from './plan';
+import { quarters, SAVE_PTS, savingPoints, type Savings } from './savings';
 import { corePlanned, coreHeld, cores, dueOn, habits, pointsOf, scored, tickKey, type Ticks } from './tracker';
 
 /**
@@ -78,6 +79,7 @@ export function ledger(d: {
   reviews: Review[];
   milestonesDone: number;
   skillStages: number;
+  savings: Savings;
 }): Ledger {
   const byDay: Record<string, number> = {};
   const add = (k: string, n: number) => (byDay[k] = (byDay[k] ?? 0) + n);
@@ -98,7 +100,8 @@ export function ledger(d: {
   bests(d.workouts).forEach((b) => !b.first && add(b.day, PTS.best));
   d.checkins.forEach((c) => add(c.day, PTS.checkin));
   d.reviews.forEach((r) => add(r.period, PTS.review));
-  const total = Object.values(byDay).reduce((a, b) => a + b, 0) + d.milestonesDone * PTS.milestone + d.skillStages * PTS.skill;
+  Object.entries(savingPoints(d.savings)).forEach(([k, n]) => add(k, n));
+  const total = Object.values(byDay).reduce((a, b) => a + b, 0) + d.milestonesDone * PTS.milestone + d.skillStages * PTS.skill + quarters(d.savings.saved) * SAVE_PTS.quarter;
   return { total, byDay };
 }
 

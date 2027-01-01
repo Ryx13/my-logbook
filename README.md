@@ -42,6 +42,8 @@ in. Old habits, formats and unused projects are archived, not deleted.
 - **Drawings and form cues** are in `data/exercises.json`.
 - **Points, levels and streaks** are worked out in `data/points.ts` from ticks
   and logs. They are never stored.
+- **Savings** (`data/savings.ts`): each of the 200 boxes and each goal payment is its
+  own row in `settings`, so devices never overwrite each other.
 - **Streak:** a day holds when all but one of its essentials are done. Every 7
   days held earns a rest token (two at most), which covers one missed day.
 
