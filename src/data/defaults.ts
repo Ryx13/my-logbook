@@ -9,7 +9,7 @@ import { defaultHabits } from './tracker';
 const PROJECTS: (Omit<Project, 'id' | 'createdAt' | 'archived'> & { slug: string })[] = [
   { slug: 'sec', name: 'SEC', description: 'CPTS study blocks, labs and machine write-ups.', color: 1 },
   { slug: 'oscp', name: 'OSCP', description: 'Certification prep, tracked as milestones.', color: 5 },
-  { slug: 'work', name: 'Work prep', description: 'CVs, applications and interview practice.', color: 4 },
+  { slug: 'work', name: 'Work prep', description: 'Pentests, product study and demo practice.', color: 4 },
   { slug: 'mind', name: 'Mind', description: 'Reading and the odd journal entry.', color: 3 },
 ];
 
@@ -40,7 +40,7 @@ const FORMATS: (Omit<Format, 'id' | 'projectId'> & { slug: string })[] = [
     slug: 'work', key: 'work-prep', name: 'Work prep', version: 1, titleField: 'did', timed: true, history: v1,
     fields: [
       { id: 'did', name: 'What you did', type: 'text', required: true },
-      { id: 'kind', name: 'Type', type: 'select', options: ['CV or profile', 'Application', 'Interview practice', 'Portfolio', 'Networking'] },
+      { id: 'kind', name: 'Type', type: 'select', options: ['Product study', 'Demo practice', 'Pentest prep', 'Report writing', 'Certification'] },
       { id: 'next', name: 'Next step', type: 'text' },
     ],
   },

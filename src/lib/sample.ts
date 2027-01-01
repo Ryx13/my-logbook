@@ -49,7 +49,7 @@ export function sampleSnapshot(today: Date): Snapshot {
   };
   entry('study-session', 1, 55, { topic: 'Example: Kerberos basics', module: 'Example module' });
   entry('reading', 1, 0, { book: 'Example book', pages: 12 });
-  entry('work-prep', 2, 30, { did: 'Example: rewrote CV summary', kind: 'CV or profile' });
+  entry('work-prep', 2, 30, { did: 'Example: rehearsed a product demo', kind: 'Demo practice' });
   entry('lab-attempt', 6, 140, { target: 'Example box', difficulty: 'Medium', rooted: true, technique: ['example'] });
   s.settings = { config: cfg, skills: { pull: 0, hs: 1 }, milestones: {} };
   setPlanConfig(keep);

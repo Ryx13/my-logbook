@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Thumb } from '../components/Figure';
 import { nameOf } from '../components/Guided';
 import { Icon } from '../components/Icon';
+import { MorningSteps, SkinSteps } from '../components/SkinSteps';
 import { TickBox } from '../components/Tracker';
 import { addDays, mondayOf } from '../data/dates';
 import { dayKey, TODAY } from '../data/derive';
@@ -209,24 +210,34 @@ function Boxes({ earned, score }: { earned: number; score: { done: number; due: 
 }
 
 function SkinCard() {
+  const hour = new Date().getHours();
+  const [part, setPart] = useState<'am' | 'pm'>(hour >= 4 && hour < 16 ? 'am' : 'pm');
   const n = skinNight(TODAY);
   const next = skinNight(addDays(TODAY, 1));
   return (
-    <section className={`skin n-${n.type}`}>
-      <p>Tonight’s skincare</p>
-      <h2>{n.title}</h2>
-      {n.epilate && <p className="skin-note">Epilate first, then keep it gentle.</p>}
-      {n.warn && <p className="skin-note">{n.warn}</p>}
-      <ol>
-        {n.steps.map((s) => (
-          <li key={s.what}>
-            <b>{s.what}</b>
-            {s.how && <span> {s.how}</span>}
-          </li>
-        ))}
-      </ol>
+    <section className={`skin n-${part === 'am' ? 'am' : n.type}`}>
+      <div className="skin-head">
+        <h2>{part === 'am' ? 'Morning face' : n.title}</h2>
+        <div className="seg" role="group" aria-label="Skincare">
+          <button aria-pressed={part === 'am'} onClick={() => setPart('am')}>
+            Morning
+          </button>
+          <button aria-pressed={part === 'pm'} onClick={() => setPart('pm')}>
+            Night
+          </button>
+        </div>
+      </div>
+      {part === 'am' ? (
+        <MorningSteps />
+      ) : (
+        <>
+          {n.epilate && <p className="skin-note">Epilate first, then keep it gentle.</p>}
+          {n.warn && <p className="skin-note">{n.warn}</p>}
+          <SkinSteps steps={n.steps} />
+        </>
+      )}
       <p className="skin-foot">
-        Tomorrow: {next.title}. <Link to="/skin">Full week</Link>
+        {part === 'am' ? 'Outside? Reapply sunscreen every 2 hours and after heavy sweating.' : `Tomorrow: ${next.title}.`} <Link to="/skin">Full week</Link>
       </p>
     </section>
   );

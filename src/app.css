@@ -98,10 +98,12 @@ button { -webkit-tap-highlight-color: transparent; }
 
 .skin { border-radius: var(--r-m); padding: 20px; }
 .n-calm { background: var(--calm); } .n-bha { background: var(--bha); } .n-glow { background: var(--glow); } .n-spot { background: var(--spot); }
-.skin > p:first-child { color: var(--ink-2); font-size: 0.9rem; }
+.n-am { background: var(--surface); }
+.skin-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.skin-head .seg button { padding: 6px 12px; }
 .skin ol { margin: 12px 0 0; padding-left: 22px; display: grid; gap: 7px; }
 .skin ol li span { color: var(--ink-2); }
-.skin-note { font-weight: 700; margin-top: 6px; }
+.skin-note { font-weight: 700; margin-top: 14px; }
 .skin-foot { margin-top: 14px; font-size: 0.9rem; color: var(--ink-2); }
 .nights { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .nights li { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 10px; border-radius: 10px; padding: 12px 16px; }

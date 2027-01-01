@@ -48,14 +48,14 @@ export const defaultHabits: Seed[] = [
   { key: 'bed', group: 'body', label: 'In bed by 01:30', detail: '7–8 hours, same wake-up time', days: ALL, points: 10 },
 
   { key: 'skin-pm', group: 'skin', label: 'Night skincare', detail: 'Tonight’s steps', days: ALL, counts: 'skin', points: 30 },
-  { key: 'skin-am', group: 'skin', label: 'Morning skincare', detail: 'Your usual morning steps, sunscreen last', days: ALL, points: 10 },
+  { key: 'skin-am', group: 'skin', label: 'Morning skincare', detail: 'Cleanse, vitamin C, lotion, sunscreen', days: ALL, points: 10 },
   { key: 'chore', group: 'skin', label: 'Skin chore', detail: 'One small thing a day', days: ALL, points: 5 },
 
-  { key: 'study', group: 'study', label: 'CPTS study', detail: 'One focused block', days: [0, 1, 2, 3, 4], counts: 'study', autoFrom: ['study-session'], points: 30 },
-  { key: 'lab', group: 'study', label: 'Lab: root one box', detail: '2–3 hours, HTB or Proving Grounds', days: [5], counts: 'study', autoFrom: ['lab-attempt'], points: 40 },
+  { key: 'study', group: 'study', label: 'CPTS study', detail: 'One focused block', days: ALL, counts: 'study', autoFrom: ['study-session', 'lab-attempt'], points: 30 },
+  { key: 'lab', group: 'study', label: 'Lab: root one box', detail: '2–3 hours, HTB or Proving Grounds', days: [5], autoFrom: ['lab-attempt'], points: 40 },
   { key: 'writeup', group: 'study', label: 'Write up the box', detail: 'In your own words', days: [5], points: 20 },
-  { key: 'revisit', group: 'study', label: 'Revisit one stuck concept', detail: 'The thing that tripped you up this week', days: [6], counts: 'study', points: 20 },
-  { key: 'work', group: 'study', label: 'Work prep', detail: 'One step: CV, application, interview practice', days: [0, 2, 4], autoFrom: ['work-prep'], points: 20 },
+  { key: 'revisit', group: 'study', label: 'Revisit one stuck concept', detail: 'The thing that tripped you up this week', days: [6], points: 20 },
+  { key: 'work', group: 'study', label: 'Work prep', detail: 'Product study, demo practice or pentest prep', days: [0, 2, 4], autoFrom: ['work-prep'], points: 20 },
   { key: 'reading', group: 'study', label: 'Read 5+ pages', detail: 'A book, not a screen', days: ALL, autoFrom: ['reading'], points: 10 },
 ];
 
@@ -74,7 +74,7 @@ export const groupOrder: HabitGroup[] = ['body', 'skin', 'study', 'life'];
 
 export const coreLabels: Record<CoreHabit, { name: string; rule: string }> = {
   training: { name: 'Training', rule: 'Tonight’s session, or a recovery walk on Sunday' },
-  study: { name: 'Study', rule: 'CPTS block, Saturday lab or Sunday revisit' },
+  study: { name: 'Study', rule: 'A CPTS block every day. Logging a lab counts too' },
   skin: { name: 'Night skincare', rule: 'Every night, including Calm night' },
 };
 export const cores: CoreHabit[] = ['training', 'study', 'skin'];

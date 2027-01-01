@@ -505,36 +505,62 @@ export function skinNight(date: Date): SkinNight {
   const swapGlow = type === 'glow' && stage === 3 && !irritated;
   const steps: SkinNight['steps'] =
     type === 'calm'
-      ? [{ what: 'Cleanse gently' }, { what: 'Hyaluronic acid' }, { what: 'Moisturiser', how: 'Nothing else tonight.' }]
+      ? [{ what: 'Cleanse gently', how: 'Fingertips and lukewarm water.' }, { what: 'Hyaluronic acid' }, { what: 'CeraVe PM lotion', how: 'Nothing else on your skin tonight.' }]
       : type === 'glow'
         ? [
-            { what: 'Cleanse, then dry' },
+            { what: 'CeraVe SA cleanser', how: 'Fingertips, lukewarm water. Then dry your face completely.' },
             swapGlow
               ? { what: 'Glycolic tonic', how: 'Cotton pad over your face, but not the beard area or armpits. Skip around the eyes.' }
               : { what: 'Glycolic tonic', how: 'Cotton pad over your face and armpits. Focus on the beard and moustache area, skip around the eyes.' },
             ...(swapGlow ? [{ what: 'Salicylic Acid 2%', how: 'Only on the beard area and armpits, instead of glycolic there.' }] : []),
             { what: 'Wait 10 minutes' },
             { what: 'Hyaluronic acid', how: 'On slightly damp skin.' },
-            { what: 'Moisturiser' },
+            { what: 'CeraVe PM lotion' },
           ]
         : type === 'spot'
           ? [
-              { what: 'Cleanse, then dry' },
+              { what: 'CeraVe SA cleanser', how: 'Fingertips, lukewarm water. Then dry your face completely.' },
               { what: 'Alpha arbutin', how: '3–4 drops.' },
               { what: 'Niacinamide', how: '2–3 drops.' },
               { what: 'Hyaluronic acid' },
-              { what: 'Moisturiser' },
+              { what: 'CeraVe PM lotion' },
             ]
           : [
-              { what: 'Cleanse, then dry' },
+              { what: 'CeraVe SA cleanser', how: 'Fingertips, lukewarm water. Then dry your face completely.' },
               { what: 'Salicylic Acid 2%', how: 'Beard and moustache area, armpits and any breakout spots. Shavex on stubborn bumps instead.' },
               { what: 'Wait 5 minutes' },
               { what: 'Niacinamide' },
               { what: 'Hyaluronic acid' },
-              { what: 'Moisturiser' },
+              { what: 'CeraVe PM lotion' },
             ];
+  // Calm night is "nothing else", so the antiperspirant waits until tomorrow.
+  if (type !== 'calm') steps.push({ what: 'Mitchum', how: 'On clean, dry armpits.' });
+  steps.push({ what: 'Teeth', how: 'Floss, brush 2 minutes, spit, don’t rinse.' });
   return { type, title: nightNames[type], epilate: i === 0, steps, warn: i === 6 ? 'No acids tonight: you epilate tomorrow.' : undefined };
 }
+
+/** Every morning, around the run. */
+export const MORNING: { title: string; steps: SkinNight['steps'] }[] = [
+  {
+    title: 'Before your run',
+    steps: [
+      { what: 'Rinse your face', how: 'Just water.' },
+      { what: 'Sunscreen', how: 'Portia M SPF 50 on face, neck and ears. Cap if you run outdoors.' },
+    ],
+  },
+  {
+    title: 'After your run, in the shower',
+    steps: [
+      { what: 'Hair first, then body', how: 'Nivea gel after runs, shower oil on other days.' },
+      { what: 'Face last: CeraVe SA cleanser', how: 'Fingertips, 30–60 seconds. If your face feels tight, just rinse it.' },
+      { what: 'Pat dry', how: 'Clean, face-only towel.' },
+      { what: 'Vitamin C serum', how: '3–4 drops.' },
+      { what: 'CeraVe PM lotion', how: 'A pea-to-cherry-sized amount.' },
+      { what: 'Sunscreen again', how: 'Two finger-lengths for face and neck, plus ears.' },
+      { what: 'Lip balm', how: 'With SPF if you have it.' },
+    ],
+  },
+];
 
 /** One small skin chore a day, spread across the week. */
 export const CHORES = [
@@ -551,12 +577,14 @@ export const CHORES = [
 export function dayPlan(date: Date): { time: string; what: string; color: number }[] {
   const wd = weekday(date);
   const s = sessionFor(date);
-  const study = wd <= 4 ? 'CPTS study block' : wd === 5 ? 'Lab: root one box, then write it up' : 'Revisit one stuck concept';
   return [
-    { time: 'Day', what: study, color: 1 },
+    { time: '10:00', what: 'Morning skincare', color: 3 },
+    { time: 'Day', what: 'CPTS study block', color: 1 },
+    ...(wd === 5 ? [{ time: 'Day', what: 'Lab: root one box, then write it up', color: 1 }] : []),
+    ...(wd === 6 ? [{ time: 'Day', what: 'Revisit one stuck concept', color: 1 }] : []),
     ...([0, 2, 4].includes(wd) ? [{ time: 'Day', what: 'Work prep', color: 4 }] : []),
     { time: s.key === 'setup' || s.kind === 'recovery' ? 'Day' : 'Midnight', what: s.title, color: 2 },
-    { time: 'Night', what: skinNight(date).title, color: 3 },
+    { time: '01:00', what: skinNight(date).title, color: 3 },
   ];
 }
 

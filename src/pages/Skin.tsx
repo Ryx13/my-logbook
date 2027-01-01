@@ -1,3 +1,4 @@
+import { MorningSteps, SkinSteps } from '../components/SkinSteps';
 import { addDays, mondayOf } from '../data/dates';
 import { TODAY } from '../data/derive';
 import { CHORES, skinNight, type SkinConfig } from '../data/plan';
@@ -40,25 +41,26 @@ export function Skin() {
             </ul>
           </section>
           <section className="panel">
-            <h2 style={{ marginBottom: 14 }}>The nights</h2>
+            <h2 style={{ marginBottom: 14 }}>The nights, about 01:00</h2>
             <div className="kinds">
               {kinds.map((n) => (
                 <div key={n.type} className={`skin n-${n.type}`}>
                   <h3>{n.title}</h3>
-                  <ol>
-                    {n.steps.map((s) => (
-                      <li key={s.what}>
-                        <b>{s.what}</b>
-                        {s.how && <span> {s.how}</span>}
-                      </li>
-                    ))}
-                  </ol>
+                  <SkinSteps steps={n.steps} />
                 </div>
               ))}
             </div>
           </section>
         </div>
         <div className="stack">
+          <section className="skin n-am">
+            <h2>Every morning, about 10:00</h2>
+            <MorningSteps />
+            <p className="skin-foot">Outside 2–4 hours a day? Reapply sunscreen every 2 hours and after heavy sweating. It’s the best thing for fading dark spots.</p>
+          </section>
+          <p className="safety">
+            <b>Silicone scrubber: body only.</b> Scrubbing plus acids plus epilating is too much for your face, and irritation leads to more dark marks.
+          </p>
           <section className="panel">
             <h2 style={{ marginBottom: 14 }}>Your skin right now</h2>
             <label className="check">
