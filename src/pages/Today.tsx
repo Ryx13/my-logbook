@@ -214,7 +214,7 @@ function Boxes({ earned, score }: { earned: number; score: { done: number; due: 
 function Numbers() {
   const { daily, setDaily } = useApp();
   const m = daily[dayKey(TODAY)] ?? {};
-  const field = (k: 'sleep' | 'steps' | 'weight', label: string, unit: string, max: number) => (
+  const field = (k: 'sleep' | 'steps' | 'weight' | 'walk', label: string, unit: string, max: number) => (
     <label>
       <span>{label}</span>
       <span className="unit">
@@ -225,7 +225,7 @@ function Numbers() {
           defaultValue={m[k] ?? ''}
           onBlur={(e) => {
             const v = parseFloat(e.target.value.replace(/\s/g, '').replace(',', '.'));
-            const ok = Number.isFinite(v) && v > 0 && v <= max ? (k === 'steps' ? Math.round(v) : v) : undefined;
+            const ok = Number.isFinite(v) && v > 0 && v <= max ? (k === 'steps' || k === 'walk' ? Math.round(v) : v) : undefined;
             if (ok === undefined) e.target.value = '';
             if (ok !== m[k]) setDaily(TODAY, { [k]: ok });
           }}
@@ -244,6 +244,7 @@ function Numbers() {
       <div className="num-fields">
         {field('sleep', 'Sleep', 'h', 24)}
         {field('steps', 'Steps', '', 100000)}
+        {field('walk', 'Daytime treadmill', 'min', 300)}
         {field('weight', 'Weight', 'kg', 400)}
       </div>
       <div className="mood" role="group" aria-label="Mood from 1, low, to 5, great">
@@ -254,7 +255,7 @@ function Numbers() {
           </button>
         ))}
       </div>
-      <p className="hint">All optional. 1 is low, 5 is great. Reaching your step target ticks the box for you.</p>
+      <p className="hint">All optional. 1 is low, 5 is great. Your step target and 20 treadmill minutes tick their boxes for you.</p>
     </section>
   );
 }

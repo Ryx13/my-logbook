@@ -10,6 +10,7 @@ alter table habits  add column if not exists since date;
 alter table entries add column if not exists earlier jsonb not null default '[]';
 alter table daily   add column if not exists weight numeric;
 alter table daily   add column if not exists steps int;
+alter table daily   add column if not exists walk int; -- daytime treadmill minutes
 alter table ticks   add column if not exists ticked_at timestamptz not null default now();
 
 -- One review per week or month, so saving twice updates it.

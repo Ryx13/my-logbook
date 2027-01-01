@@ -41,11 +41,12 @@ type Seed = Omit<Habit, 'id'>;
 export const defaultHabits: Seed[] = [
   { key: 'session', group: 'body', label: 'Training session', detail: 'Tonight’s session from the plan', days: ALL, counts: 'training', points: 30 },
   { key: 'steps', group: 'body', label: 'Steps', detail: 'Treadmill walks count', days: ALL, points: 10 },
+  { key: 'daywalk', group: 'body', label: 'Daytime treadmill', detail: '20 min easy walk or slow jog', days: [0, 1, 2, 3, 4, 5], points: 15 },
   { key: 'protein', group: 'body', label: 'Protein × 3', detail: 'A palm or two at 3–4 meals', days: ALL, points: 10 },
   { key: 'water', group: 'body', label: 'Water, 2.5–3 L', detail: 'Slow down after 22:00', days: ALL, points: 10 },
   { key: 'nojunk', group: 'body', label: 'No junk or fizzy drinks', detail: 'One relaxed meal a week is fine', days: ALL, points: 10 },
   { key: 'vacuum', group: 'body', label: 'Stomach vacuums', detail: '5 holds × 15–20 s, about 3 minutes', days: ALL, points: 10 },
-  { key: 'bed', group: 'body', label: 'In bed by 01:30', detail: '7–8 hours, same wake-up time', days: ALL, points: 10 },
+  { key: 'bed', group: 'body', label: 'In bed by 02:00', detail: '8 hours, up at 10:00 every day', days: ALL, points: 10 },
 
   { key: 'skin-pm', group: 'skin', label: 'Night skincare', detail: 'Tonight’s steps', days: ALL, counts: 'skin', points: 30 },
   { key: 'skin-am', group: 'skin', label: 'Morning skincare', detail: 'Cleanse, vitamin C, lotion, sunscreen', days: ALL, points: 10 },
@@ -123,6 +124,9 @@ export function impliedTicks(entries: Entry[], workouts: Workout[], daily: Daily
       if (w && isScheduled(w, d)) out[tickKey(d, w.id)] = 'entry';
     }
   });
+  // 20 minutes on the treadmill ticks the daytime box.
+  const dw = habits.find((h) => h.key === 'daywalk');
+  if (dw) Object.entries(daily).forEach(([k, m]) => (m.walk ?? 0) >= 20 && isScheduled(dw, parseDay(k)) && (out[`${k}|${dw.id}`] = 'entry'));
   // Steps at or over the day's target tick the steps box.
   const st = habits.find((h) => h.key === 'steps');
   if (st)
@@ -190,12 +194,14 @@ export function daysInMonth(d: Date): Date[] {
   return Array.from({ length: n }, (_, i) => new Date(d.getFullYear(), d.getMonth(), i + 1));
 }
 
-/** Mood (1–5), hours of sleep, morning weight and step count, one per day. */
+/** Mood (1–5), hours of sleep, morning weight, steps and treadmill minutes, one per day. */
 export interface DayMeta {
   mood?: number;
   sleep?: number;
   weight?: number;
   steps?: number;
+  /** Daytime treadmill minutes, on top of the night session. */
+  walk?: number;
 }
 export type DailyMeta = Record<string, DayMeta>;
 

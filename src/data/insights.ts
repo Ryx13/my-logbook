@@ -28,6 +28,7 @@ export interface DayRow {
   sleep?: number;
   mood?: number;
   steps?: number;
+  walk?: number;
   weight?: number;
 }
 
@@ -230,7 +231,7 @@ export function patterns(rows: DayRow[], ticks: Ticks): Pattern[] {
   };
   compare('Boxes ticked', 'After 7+ hours of sleep', 'After less sleep', (r) => (r.sleep ? r.sleep >= 7 : undefined), rate);
   compare('CPTS study done', 'On days you trained', 'On days you didn’t', ticked('session'), share('study'));
-  compare('Boxes ticked', 'When in bed by 01:30', 'When up later', ticked('bed'), rate);
+  compare('Boxes ticked', 'When in bed by 02:00', 'When up later', ticked('bed'), rate);
   compare('Training done', 'On mood 4–5 days', 'On mood 1–3 days', (r) => (r.mood ? r.mood >= 4 : undefined), share('session'));
   return out;
 }
@@ -243,10 +244,10 @@ export function toCsv(rows: DayRow[], ticks: Ticks, workouts: Workout[]): string
     const safe = typeof v === 'string' && /^[=+\-@]/.test(s) ? `'${s}` : s;
     return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
-  const head = ['date', 'points', 'boxes_done', 'boxes_planned', 'session', 'effort', 'training_min', 'sets', 'study_work_min', 'sleep_h', 'mood', 'steps', 'weight_kg', ...habits.map((h) => h.label)];
+  const head = ['date', 'points', 'boxes_done', 'boxes_planned', 'session', 'effort', 'training_min', 'sets', 'study_work_min', 'sleep_h', 'mood', 'steps', 'daytime_treadmill_min', 'weight_kg', ...habits.map((h) => h.label)];
   const body = rows.map((r) => {
     const w = workouts.find((x) => x.day === r.key && setsDone(x));
-    return [r.key, r.points, r.done, dayScore(r.date, ticks).due, w?.title, w?.effort, r.trainMin, r.sets, r.studyMin, r.sleep, r.mood, r.steps, r.weight, ...habits.map((h) => (ticks[tickKey(r.date, h.id)] ? 1 : isScheduled(h, r.date) ? 0 : ''))];
+    return [r.key, r.points, r.done, dayScore(r.date, ticks).due, w?.title, w?.effort, r.trainMin, r.sets, r.studyMin, r.sleep, r.mood, r.steps, r.walk, r.weight, ...habits.map((h) => (ticks[tickKey(r.date, h.id)] ? 1 : isScheduled(h, r.date) ? 0 : ''))];
   });
   return [head, ...body].map((l) => l.map(q).join(',')).join('\n');
 }

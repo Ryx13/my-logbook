@@ -7,11 +7,29 @@ const KEY = 'logbook.v2';
 export function emptySnapshot(today: string): Snapshot {
   const d = makeDefaults(today);
   return {
-    ...d, entries: [], ticks: {}, daily: {}, tasks: [], workouts: [], checkins: [], reviews: [], settings: { draft: 2 },
+    ...d, entries: [], ticks: {}, daily: {}, tasks: [], workouts: [], checkins: [], reviews: [], settings: { draft: 3 },
   };
 }
 /** Logbooks started on the first draft get the later routine, once. Your own edits to names and points stay. */
 function update(s: Snapshot): Snapshot {
+  return later(first(s));
+}
+/** Draft 3: bed by 02:00, and a daytime treadmill box in place of the run. */
+function later(s: Snapshot): Snapshot {
+  if (s.settings?.draft >= 3) return s;
+  const d = makeDefaults('', s.projects).habits;
+  const pick = (k: string) => d.find((h) => h.key === k)!;
+  const since = s.habits.find((h) => h.key === 'steps')?.since;
+  const habits = s.habits.flatMap((h) =>
+    h.key === 'bed' && h.label === 'In bed by 01:30'
+      ? [{ ...h, label: pick('bed').label, detail: pick('bed').detail }]
+      : h.key === 'steps' && !s.habits.some((x) => x.key === 'daywalk')
+        ? [h, { ...pick('daywalk'), since }]
+        : [h],
+  );
+  return { ...s, habits, settings: { ...s.settings, draft: 3 } };
+}
+function first(s: Snapshot): Snapshot {
   if (s.settings?.draft >= 2) return s;
   const d = makeDefaults('', s.projects);
   const habits = s.habits.map((h) => {

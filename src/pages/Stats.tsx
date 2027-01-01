@@ -113,7 +113,7 @@ export function Stats() {
         <div className="stack">
           <PointsChart rows={r} />
           <BoxTable list={d.habits} />
-          <Training t={d.train} />
+          <Training t={d.train} day={sum(r.map((x) => x.walk ?? 0))} />
         </div>
         <div className="stack">
           <Records rows={d.all} bestStreak={streak.best} />
@@ -231,6 +231,7 @@ function DayRecord({ k, row }: { k: string; row?: DayRow }) {
     row?.sleep && `${row.sleep} h sleep`,
     row?.mood && `Mood ${row.mood}/5`,
     row?.steps && `${n0(row.steps)} steps`,
+    row?.walk && `${row.walk} min daytime treadmill`,
     (c?.weight ?? row?.weight) && `${c?.weight ?? row?.weight} kg`,
     c?.waist && `Waist ${c.waist} cm`,
   ].filter(Boolean);
@@ -426,13 +427,13 @@ function BoxTable({ list }: { list: ReturnType<typeof habitStats> }) {
   );
 }
 
-function Training({ t }: { t: ReturnType<typeof training> }) {
+function Training({ t, day }: { t: ReturnType<typeof training>; day: number }) {
   const [all, setAll] = useState(false);
   const list = all ? t.exercises : t.exercises.slice(0, 8);
   return (
     <section className="panel">
       <h2>Training</h2>
-      {!t.sessions.length ? (
+      {!t.sessions.length && !day ? (
         <p className="hint gap">Log a set on the Train page and the numbers start here.</p>
       ) : (
         <>
@@ -441,7 +442,7 @@ function Training({ t }: { t: ReturnType<typeof training> }) {
               [
                 ['Reps', n0(t.reps)],
                 ['Time under hold', `${n0(t.held / 60)} min`],
-                ['Treadmill', `${n0(t.walk)} min`],
+                ['Treadmill', `${n0(t.walk + day)} min`],
                 ['Average effort', t.effort ? `${n1(t.effort)}/10` : '–'],
                 ['New bests', String(t.newBests)],
               ] as [string, string][]

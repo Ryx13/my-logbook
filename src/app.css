@@ -338,10 +338,10 @@ button { -webkit-tap-highlight-color: transparent; }
 }
 
 /* ---------- Today's numbers ---------- */
-.num-fields { display: grid; grid-template-columns: 1fr 1.25fr 1.15fr; gap: 10px; }
+.num-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .num-fields label > span:first-child, .mood > span { font-size: 0.88rem; font-weight: 600; }
 .num-fields .input { padding-left: 10px; }
-.num-fields .unit .input { padding-right: 32px; }
+.num-fields .unit .input { padding-right: 42px; }
 .num-fields .unit:not(:has(small)) .input { padding-right: 10px; }
 .mood { display: flex; align-items: center; gap: 8px; margin: 14px 0 10px; }
 .mood > span { margin-right: 4px; }

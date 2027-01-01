@@ -536,19 +536,19 @@ export function skinNight(date: Date): SkinNight {
   return { type, title: nightNames[type], epilate: i === 0, steps, warn: i === 6 ? 'No acids tonight: you epilate tomorrow.' : undefined };
 }
 
-/** Every morning, around the run. */
+/** Every morning. */
 export const MORNING: { title: string; steps: SkinNight['steps'] }[] = [
   {
-    title: 'Before your run',
+    title: 'Before a morning walk',
     steps: [
       { what: 'Rinse your face', how: 'Just water.' },
-      { what: 'Sunscreen', how: 'Portia M SPF 50 on face, neck and ears. Cap if you run outdoors.' },
+      { what: 'Sunscreen', how: 'Portia M SPF 50 on face, neck and ears. Cap if you go outdoors.' },
     ],
   },
   {
-    title: 'After your run, in the shower',
+    title: 'In the shower',
     steps: [
-      { what: 'Hair first, then body', how: 'Nivea gel after runs, shower oil on other days.' },
+      { what: 'Hair first, then body', how: 'Nivea gel after the treadmill, shower oil on other days.' },
       { what: 'Face last: CeraVe SA cleanser', how: 'Fingertips, 30–60 seconds. If your face feels tight, just rinse it.' },
       { what: 'Pat dry', how: 'Clean, face-only towel.' },
       { what: 'Vitamin C serum', how: '3–4 drops.' },
@@ -576,6 +576,7 @@ export function dayPlan(date: Date): { time: string; what: string; color: number
   const s = sessionFor(date);
   return [
     { time: '10:00', what: 'Morning skincare', color: 3 },
+    ...(wd < 6 ? [{ time: 'Day', what: 'Treadmill, 20 min walk or slow jog', color: 2 }] : []),
     { time: 'Day', what: 'CPTS study block', color: 1 },
     ...(wd === 5 ? [{ time: 'Day', what: 'Lab: root one box, then write it up', color: 1 }] : []),
     ...(wd === 6 ? [{ time: 'Day', what: 'Revisit one stuck concept', color: 1 }] : []),

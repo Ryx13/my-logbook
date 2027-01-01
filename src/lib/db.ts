@@ -101,7 +101,7 @@ const checkinRow = (c: CheckIn) => ({
   user_id: uid, day: c.day, waist: c.waist ?? null, weight: c.weight ?? null, height: c.height ?? null, pushups: c.pushups ?? null,
   pullups: c.pullups ?? null, plank: c.plank ?? null, photos: !!c.photos,
 });
-const dailyRow = (day: string, m: DayMeta) => ({ user_id: uid, day, mood: m.mood ?? null, sleep: m.sleep ?? null, weight: m.weight ?? null, steps: m.steps ?? null });
+const dailyRow = (day: string, m: DayMeta) => ({ user_id: uid, day, mood: m.mood ?? null, sleep: m.sleep ?? null, weight: m.weight ?? null, steps: m.steps ?? null, walk: m.walk ?? null });
 
 /* ---------- load ---------- */
 export async function loadAll(): Promise<Snapshot> {
@@ -132,7 +132,7 @@ export async function loadAll(): Promise<Snapshot> {
       .reverse(),
     habits: hab.filter((r: any) => !r.archived).map(toHabit),
     ticks: Object.fromEntries(tck.map((r: any) => [`${r.day}|${r.habit_id}`, r.source])),
-    daily: Object.fromEntries(day.map((r: any) => [r.day, { mood: num(r.mood), sleep: num(r.sleep), weight: num(r.weight), steps: num(r.steps) }])),
+    daily: Object.fromEntries(day.map((r: any) => [r.day, { mood: num(r.mood), sleep: num(r.sleep), weight: num(r.weight), steps: num(r.steps), walk: num(r.walk) }])),
     tasks: tsk.map(toTask),
     savedStats: stat.map((r: any) => ({ id: r.id, name: r.name, expr: r.expr, result: '', detail: '' })),
     workouts: wrk.map((r: any): Workout => ({
