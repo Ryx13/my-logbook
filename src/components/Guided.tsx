@@ -52,15 +52,16 @@ function useCountdown(seconds: number, running: boolean, onDone: () => void) {
   const done = useRef(onDone);
   done.current = onDone;
   const leftRef = useRef(seconds);
+  const end = useRef(0);
   useEffect(() => {
     setLeft(seconds);
     leftRef.current = seconds;
   }, [seconds]);
   useEffect(() => {
     if (!running) return;
-    const end = Date.now() + leftRef.current * 1000;
+    end.current = Date.now() + leftRef.current * 1000;
     const t = window.setInterval(() => {
-      const l = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      const l = Math.max(0, Math.ceil((end.current - Date.now()) / 1000));
       if (l !== leftRef.current) {
         leftRef.current = l;
         setLeft(l);
@@ -75,6 +76,7 @@ function useCountdown(seconds: number, running: boolean, onDone: () => void) {
     return () => window.clearInterval(t);
   }, [running]);
   const add = (n: number) => {
+    end.current += n * 1000;
     leftRef.current = Math.max(1, leftRef.current + n);
     setLeft(leftRef.current);
   };

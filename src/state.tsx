@@ -140,6 +140,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setEmail(user?.email ?? null);
       if (!user) {
         userId.current = null;
+        // Nothing queued for one account may be sent as another.
+        waiting.current.forEach((w) => window.clearTimeout(w.timer));
+        waiting.current.clear();
+        failed.current.clear();
         setExampleOn(false);
         own.current = null;
         return;
@@ -150,10 +154,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Supabase holds a lock during this callback, so load just after it.
       window.setTimeout(hydrate, 0);
     });
-    return () => {
-      data.subscription.unsubscribe();
-      userId.current = null;
-    };
+    // Keep userId: if React mounts this twice, the routine must still load once.
+    return () => data.subscription.unsubscribe();
   }, [hydrate]);
 
   // Move to the new day while the app stays open.
@@ -177,6 +179,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const waiting = useRef(new Map<string, { timer: number; run: () => Promise<void> }>());
   const chain = useRef<Promise<void>>(Promise.resolve());
   const busy = useRef(0);
+  const failed = useRef(new Map<string, number>()); // tries so far, per thing
   const write = useCallback(
     (key: string, run: () => Promise<void>, delay = 0) => {
       if (local || exampleRef.current) return;
@@ -189,13 +192,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
           .then(run)
           .then(() => {
             busy.current--;
+            failed.current.delete(key);
             if (!busy.current && !waiting.current.size) setSaveState('saved');
           })
           .catch((e) => {
             busy.current--;
             console.error(e);
             setSaveState('error');
-            notify('That didn’t save. Check your connection and try again.');
+            const tries = (failed.current.get(key) ?? 0) + 1;
+            failed.current.set(key, tries);
+            if (tries === 1) notify('That didn’t save yet. I’ll keep trying while the app is open.');
+            // Try again, waiting longer each time, unless a newer change is already queued.
+            if (tries <= 30 && !waiting.current.has(key)) {
+              const t = window.setTimeout(go, Math.min(60_000, 3000 * tries));
+              waiting.current.set(key, { timer: t, run: async () => go() });
+            }
           });
       };
       setSaveState('saving');
@@ -207,8 +218,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const flush = () => {
       if (document.visibilityState === 'hidden') [...waiting.current.values()].forEach((w) => (window.clearTimeout(w.timer), w.run()));
     };
+    // Ask before closing with something unsaved.
+    const warn = (e: BeforeUnloadEvent) => {
+      if (failed.current.size) e.preventDefault();
+    };
     document.addEventListener('visibilitychange', flush);
-    return () => document.removeEventListener('visibilitychange', flush);
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      document.removeEventListener('visibilitychange', flush);
+      window.removeEventListener('beforeunload', warn);
+    };
   }, []);
 
   const change = useCallback((f: (s: Snapshot) => Snapshot) => setSnap((s) => f(s)), []);

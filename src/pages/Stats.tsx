@@ -33,7 +33,10 @@ export function Stats() {
   const src = { ticks: allTicks, workouts, entries, daily, checkins, byDay: points.byDay, dayOf: entryDay, today: TODAY };
   const today = dayKey(TODAY);
   const d = useMemo(() => {
-    const first = firstDay(src) ?? TODAY;
+    // Averages start with this routine; ticks from the old one only show in the year.
+    const earliest = firstDay(src) ?? TODAY;
+    const moved = settings.routine?.movedOn ? parseDay(settings.routine.movedOn) : earliest;
+    const first = moved > earliest && moved <= TODAY ? moved : earliest;
     const want = period === 'all' ? first : addDays(TODAY, 1 - Number(period));
     const from = want < first ? first : want;
     const rows = dayRows(src, from, TODAY);
@@ -47,6 +50,7 @@ export function Stats() {
       rows,
       before,
       all: dayRows(src, first, TODAY),
+      year: dayRows(src, earliest, TODAY),
       train: training(workouts, dayKey(from), today),
       trainBefore: before ? training(workouts, before[0].key, before[before.length - 1].key) : null,
       habits: habitStats(allTicks, rows, first, TODAY, settings.streaksBefore),
@@ -84,7 +88,7 @@ export function Stats() {
         </button>
       </div>
 
-      <Year rows={d.all} />
+      <Year rows={d.year} />
 
       <div className="stats-bar">
         <div className="seg" role="group" aria-label="Period">
